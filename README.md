@@ -1,6 +1,6 @@
 # Soniq Music
 
-An offline multi-format music player for jailbroken iOS (**iOS 16+**, **Rootful & Rootless**, `arm64` & `arm64e`) with Samsung Music–style dynamic color equalizers and classic iOS 18 UI.
+An offline multi-format music player for jailbroken iOS (**iOS 9.0 – 16+**, 64-bit `arm64` / `arm64e`, **Rootful & Rootless**; Home Screen widgets iOS 14+, Lock Screen widgets iOS 16+) with Samsung Music–style dynamic color equalizers and classic iOS 18 UI.
 
 ## Features
 - **Open-Source Multi-Format Audio Engine**: Powered by [`mackron/miniaudio`](https://github.com/mackron/miniaudio), [`stb_vorbis`](https://github.com/nothings/stb), and CoreAudio `ExtAudioFile` fallback (`MP3`, `FLAC`, `WAV`, `OGG`, `M4A`, `AAC`, `ALAC`, `AIFF`, `CAF`).

@@ -1,5 +1,6 @@
 #import "SMMiniPlayerBar.h"
 #import "SMAudioEngine.h"
+#import "SMCompat.h"
 
 @interface SMMiniPlayerBar ()
 @property (nonatomic, strong) UIVisualEffectView *blurView;
@@ -24,7 +25,7 @@
         self.layer.shadowRadius = 12.0;
         self.layer.shadowOffset = CGSizeMake(0, 4);
 
-        _blurView = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterial]];
+        _blurView = [[UIVisualEffectView alloc] initWithEffect:SMChromeBlurEffect()];
         _blurView.layer.cornerRadius = 14.0;
         _blurView.layer.masksToBounds = YES;
         [self addSubview:_blurView];
@@ -33,48 +34,42 @@
         _artworkView.layer.cornerRadius = 8.0;
         _artworkView.layer.masksToBounds = YES;
         _artworkView.contentMode = UIViewContentModeScaleAspectFill;
-        _artworkView.backgroundColor = [UIColor secondarySystemFillColor];
+        _artworkView.backgroundColor = SMColorSecondarySystemFill();
         [_blurView.contentView addSubview:_artworkView];
 
         _titleLabel = [[UILabel alloc] init];
         _titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-        _titleLabel.textColor = [UIColor labelColor];
+        _titleLabel.textColor = SMColorLabel();
         [_blurView.contentView addSubview:_titleLabel];
 
         _artistLabel = [[UILabel alloc] init];
         _artistLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
-        _artistLabel.textColor = [UIColor secondaryLabelColor];
+        _artistLabel.textColor = SMColorSecondaryLabel();
         [_blurView.contentView addSubview:_artistLabel];
 
         _prevBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-        _prevBtn.tintColor = [UIColor labelColor];
-        if (@available(iOS 13.0, *)) {
-            UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIFontWeightSemibold];
-            [_prevBtn setImage:[UIImage systemImageNamed:@"backward.fill" withConfiguration:cfg] forState:UIControlStateNormal];
-        }
+        _prevBtn.tintColor = SMColorLabel();
+        SMSetButtonSymbolOrText(_prevBtn, @"backward.fill", 17, UIFontWeightSemibold, @"⏮");
         [_prevBtn addTarget:self action:@selector(prevTapped) forControlEvents:UIControlEventTouchUpInside];
         [_blurView.contentView addSubview:_prevBtn];
 
         _playPauseBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-        _playPauseBtn.tintColor = [UIColor labelColor];
+        _playPauseBtn.tintColor = SMColorLabel();
         [_playPauseBtn addTarget:self action:@selector(playPauseTapped) forControlEvents:UIControlEventTouchUpInside];
         [_blurView.contentView addSubview:_playPauseBtn];
 
         _nextBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-        _nextBtn.tintColor = [UIColor labelColor];
-        if (@available(iOS 13.0, *)) {
-            UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIFontWeightSemibold];
-            [_nextBtn setImage:[UIImage systemImageNamed:@"forward.fill" withConfiguration:cfg] forState:UIControlStateNormal];
-        }
+        _nextBtn.tintColor = SMColorLabel();
+        SMSetButtonSymbolOrText(_nextBtn, @"forward.fill", 18, UIFontWeightSemibold, @"⏭");
         [_nextBtn addTarget:self action:@selector(nextTapped) forControlEvents:UIControlEventTouchUpInside];
         [_blurView.contentView addSubview:_nextBtn];
 
         _progressTrack = [[UIView alloc] init];
-        _progressTrack.backgroundColor = [UIColor separatorColor];
+        _progressTrack.backgroundColor = SMColorSeparator();
         [_blurView.contentView addSubview:_progressTrack];
 
         _progressFill = [[UIView alloc] init];
-        _progressFill.backgroundColor = [UIColor systemPinkColor];
+        _progressFill.backgroundColor = SMColorSystemPink();
         [_progressTrack addSubview:_progressFill];
 
         UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(barTapped)];
@@ -121,17 +116,12 @@
     self.artistLabel.text = [NSString stringWithFormat:@"%@ • %@", track.artist, track.formatBadge];
     if (track.artwork) {
         self.artworkView.image = track.artwork;
-    } else if (@available(iOS 13.0, *)) {
-        self.artworkView.image = [UIImage systemImageNamed:@"music.note"];
-        self.artworkView.tintColor = track.primaryColor ?: [UIColor systemPinkColor];
+    } else {
+        SMSetArtworkPlaceholder(self.artworkView, track.primaryColor ?: SMColorSystemPink(), 20);
     }
-    self.progressFill.backgroundColor = track.primaryColor ?: [UIColor systemPinkColor];
+    self.progressFill.backgroundColor = track.primaryColor ?: SMColorSystemPink();
 
-    if (@available(iOS 13.0, *)) {
-        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIFontWeightBold];
-        NSString *sym = eng.isPlaying ? @"pause.fill" : @"play.fill";
-        [self.playPauseBtn setImage:[UIImage systemImageNamed:sym withConfiguration:cfg] forState:UIControlStateNormal];
-    }
+    SMSetButtonSymbolOrText(self.playPauseBtn, eng.isPlaying ? @"pause.fill" : @"play.fill", 19, UIFontWeightBold, eng.isPlaying ? @"❚❚" : @"▶");
     [self updateProgress];
 }
 

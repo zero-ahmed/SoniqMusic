@@ -193,12 +193,19 @@ struct SoniqWidgetEntryView: View {
                 mediumView
             case .systemLarge:
                 largeView
-            case .accessoryCircular:
-                accessoryCircularView
-            case .accessoryRectangular:
-                accessoryRectangularView
             default:
-                mediumView
+                if #available(iOS 16.0, *) {
+                    switch family {
+                    case .accessoryCircular:
+                        accessoryCircularView
+                    case .accessoryRectangular:
+                        accessoryRectangularView
+                    default:
+                        mediumView
+                    }
+                } else {
+                    mediumView
+                }
             }
         }
     }
@@ -435,6 +442,7 @@ struct SoniqWidgetEntryView: View {
         }
     }
 
+    @available(iOS 16.0, *)
     var accessoryCircularView: some View {
         ZStack {
             AccessoryWidgetBackground()
@@ -444,6 +452,7 @@ struct SoniqWidgetEntryView: View {
         .widgetURL(primaryTrack?.playURL ?? URL(string: "soniqmusic://control/playpause")!)
     }
 
+    @available(iOS 16.0, *)
     var accessoryRectangularView: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
@@ -473,6 +482,13 @@ struct SoniqMusicWidget: Widget {
         }
         .configurationDisplayName("Soniq Music")
         .description("Control playback and start playing your favorite tracks.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular])
+        .supportedFamilies(supportedFamilies)
+    }
+
+    private var supportedFamilies: [WidgetFamily] {
+        if #available(iOS 16.0, *) {
+            return [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular]
+        }
+        return [.systemSmall, .systemMedium, .systemLarge]
     }
 }

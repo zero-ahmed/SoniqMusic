@@ -3,6 +3,7 @@
 #import "SMColorExtractor.h"
 #import <AVFoundation/AVFoundation.h>
 #import <MediaPlayer/MediaPlayer.h>
+#import <dlfcn.h>
 
 @interface SMWidgetBridge : NSObject
 + (void)reloadAll;
@@ -713,9 +714,18 @@ static NSString *const kSMTrackOverridesKey = @"SoniqMusicTrackOverrides";
         }];
     }
 
-    Class bridge = NSClassFromString(@"SMWidgetBridge");
-    if (bridge && [bridge respondsToSelector:@selector(reloadAll)]) {
-        [bridge reloadAll];
+    if (@available(iOS 14.0, *)) {
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            NSString *dylibPath = [[NSBundle mainBundle] pathForResource:@"SMWidgetBridge" ofType:@"dylib"];
+            if (dylibPath) {
+                dlopen(dylibPath.UTF8String, RTLD_NOW);
+            }
+        });
+        Class bridge = NSClassFromString(@"SMWidgetBridge");
+        if (bridge && [bridge respondsToSelector:@selector(reloadAll)]) {
+            [bridge reloadAll];
+        }
     }
 }
 

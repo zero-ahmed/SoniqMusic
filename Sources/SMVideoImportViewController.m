@@ -1,8 +1,10 @@
 #import "SMVideoImportViewController.h"
 #import "SMAudioEngine.h"
 #import "SMTrack.h"
+#import "SMCompat.h"
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
+#import <MobileCoreServices/MobileCoreServices.h>
 #import <PhotosUI/PhotosUI.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
@@ -37,19 +39,19 @@
         _upperValue = 1.0;
 
         _trackBg = [[UIView alloc] init];
-        _trackBg.backgroundColor = [UIColor tertiarySystemFillColor];
+        _trackBg.backgroundColor = SMColorTertiarySystemFill();
         _trackBg.layer.cornerRadius = 3.0;
         _trackBg.userInteractionEnabled = NO;
         [self addSubview:_trackBg];
 
         _trackActive = [[UIView alloc] init];
-        _trackActive.backgroundColor = [UIColor systemPinkColor];
+        _trackActive.backgroundColor = SMColorSystemPink();
         _trackActive.layer.cornerRadius = 3.0;
         _trackActive.userInteractionEnabled = NO;
         [self addSubview:_trackActive];
 
         _playheadLine = [[UIView alloc] init];
-        _playheadLine.backgroundColor = [UIColor labelColor];
+        _playheadLine.backgroundColor = SMColorLabel();
         _playheadLine.layer.cornerRadius = 1.5;
         _playheadLine.hidden = YES;
         _playheadLine.userInteractionEnabled = NO;
@@ -68,7 +70,7 @@
     v.backgroundColor = [UIColor whiteColor];
     v.layer.cornerRadius = 8.0;
     v.layer.borderWidth = 2.0;
-    v.layer.borderColor = [UIColor systemPinkColor].CGColor;
+    v.layer.borderColor = SMColorSystemPink().CGColor;
     v.layer.shadowColor = [UIColor blackColor].CGColor;
     v.layer.shadowOpacity = 0.22f;
     v.layer.shadowRadius = 4.0;
@@ -76,7 +78,7 @@
     v.userInteractionEnabled = NO;
 
     UIView *grip = [[UIView alloc] initWithFrame:CGRectMake(9.5, 9, 3, 16)];
-    grip.backgroundColor = [UIColor systemPinkColor];
+    grip.backgroundColor = SMColorSystemPink();
     grip.layer.cornerRadius = 1.5;
     [v addSubview:grip];
     return v;
@@ -185,7 +187,7 @@
 
 #pragma mark - SMVideoImportViewController
 
-@interface SMVideoImportViewController () <UITextFieldDelegate, PHPickerViewControllerDelegate, UIDocumentPickerDelegate>
+@interface SMVideoImportViewController () <UITextFieldDelegate, PHPickerViewControllerDelegate, UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate>
 @property (nonatomic, strong) NSURL *videoURL;
 @property (nonatomic, copy) NSString *suggestedTitle;
 @property (nonatomic, assign) BOOL deleteOnDealloc;
@@ -248,7 +250,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Extract Audio";
-    self.view.backgroundColor = [UIColor systemGroupedBackgroundColor];
+    self.view.backgroundColor = SMColorSystemGroupedBackground();
 
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
                                                                                            target:self
@@ -257,7 +259,7 @@
                                                                 style:UIBarButtonItemStyleDone
                                                                target:self
                                                                action:@selector(saveTapped)];
-    saveBtn.tintColor = [UIColor systemPinkColor];
+    saveBtn.tintColor = SMColorSystemPink();
     saveBtn.enabled = NO;
     self.navigationItem.rightBarButtonItem = saveBtn;
 
@@ -327,19 +329,16 @@
     _coverImageView.layer.cornerRadius = 16.0;
     _coverImageView.layer.masksToBounds = YES;
     _coverImageView.contentMode = UIViewContentModeScaleAspectFit;
-    _coverImageView.tintColor = [UIColor systemPinkColor];
-    _coverImageView.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
-    if (@available(iOS 13.0, *)) {
-        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:48 weight:UIImageSymbolWeightMedium];
-        _coverImageView.image = [UIImage systemImageNamed:@"music.note" withConfiguration:cfg];
-    }
+    _coverImageView.tintColor = SMColorSystemPink();
+    _coverImageView.backgroundColor = SMColorSecondarySystemGroupedBackground();
+    SMSetArtworkPlaceholder(_coverImageView, SMColorSystemPink(), 48);
     [coverShadow addSubview:_coverImageView];
     y += artSize + 10.0;
 
     _coverSourceLabel = [[UILabel alloc] initWithFrame:CGRectMake(24, y, W - 48, 18)];
     _coverSourceLabel.textAlignment = NSTextAlignmentCenter;
     _coverSourceLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
-    _coverSourceLabel.textColor = [UIColor secondaryLabelColor];
+    _coverSourceLabel.textColor = SMColorSecondaryLabel();
     _coverSourceLabel.text = @"No Cover Selected (Can set later too)";
     [_scrollView addSubview:_coverSourceLabel];
     y += 26.0;
@@ -363,12 +362,12 @@
         picBtn.showsMenuAsPrimaryAction = YES;
         picBtn.menu = [UIMenu menuWithTitle:@"Cover Photo" children:@[fromPhotos, fromFiles]];
     } else {
-        [picBtn addTarget:self action:@selector(pickCoverFromPhotos) forControlEvents:UIControlEventTouchUpInside];
+        [picBtn addTarget:self action:@selector(pickCoverFallbackTapped:) forControlEvents:UIControlEventTouchUpInside];
     }
     [_scrollView addSubview:picBtn];
 
     _clearCoverBtn = [self makePillButton:@"Clear" symbol:@"xmark.circle" frame:CGRectMake(26 + picBtnW, y, 78, 40) action:@selector(clearCoverTapped)];
-    _clearCoverBtn.tintColor = [UIColor secondaryLabelColor];
+    _clearCoverBtn.tintColor = SMColorSecondaryLabel();
     _clearCoverBtn.enabled = NO;
     _clearCoverBtn.alpha = 0.5;
     [_scrollView addSubview:_clearCoverBtn];
@@ -376,18 +375,15 @@
 
     // Trim & Preview Card
     UIView *trimCard = [[UIView alloc] initWithFrame:CGRectMake(16, y, W - 32, 168)];
-    trimCard.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
+    trimCard.backgroundColor = SMColorSecondarySystemGroupedBackground();
     trimCard.layer.cornerRadius = 16.0;
     [_scrollView addSubview:trimCard];
 
     CGFloat cw = trimCard.bounds.size.width;
     _previewPlayBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     _previewPlayBtn.frame = CGRectMake(14, 14, 38, 38);
-    _previewPlayBtn.tintColor = [UIColor systemPinkColor];
-    if (@available(iOS 13.0, *)) {
-        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:28 weight:UIImageSymbolWeightMedium];
-        [_previewPlayBtn setImage:[UIImage systemImageNamed:@"play.circle.fill" withConfiguration:cfg] forState:UIControlStateNormal];
-    }
+    _previewPlayBtn.tintColor = SMColorSystemPink();
+    SMSetButtonSymbolOrText(_previewPlayBtn, @"play.circle.fill", 28, UIFontWeightMedium, @"▶");
     [_previewPlayBtn addTarget:self action:@selector(togglePreviewTapped) forControlEvents:UIControlEventTouchUpInside];
     [trimCard addSubview:_previewPlayBtn];
 
@@ -399,13 +395,13 @@
     UILabel *trimHint = [[UILabel alloc] initWithFrame:CGRectMake(60, 34, 175, 16)];
     trimHint.text = @"Drag handles or nudge";
     trimHint.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
-    trimHint.textColor = [UIColor secondaryLabelColor];
+    trimHint.textColor = SMColorSecondaryLabel();
     [trimCard addSubview:trimHint];
 
     _trimmedDurationLabel = [[UILabel alloc] initWithFrame:CGRectMake(cw - 134, 18, 120, 26)];
     _trimmedDurationLabel.textAlignment = NSTextAlignmentRight;
     _trimmedDurationLabel.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightBold];
-    _trimmedDurationLabel.textColor = [UIColor systemPinkColor];
+    _trimmedDurationLabel.textColor = SMColorSystemPink();
     [trimCard addSubview:_trimmedDurationLabel];
 
     _rangeSlider = [[SMRangeSlider alloc] initWithFrame:CGRectMake(8, 60, cw - 16, 46)];
@@ -415,19 +411,19 @@
 
     _startTimeLabel = [[UILabel alloc] initWithFrame:CGRectMake(14, 108, 92, 18)];
     _startTimeLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightSemibold];
-    _startTimeLabel.textColor = [UIColor labelColor];
+    _startTimeLabel.textColor = SMColorLabel();
     [trimCard addSubview:_startTimeLabel];
 
     _currentTimeLabel = [[UILabel alloc] initWithFrame:CGRectMake((cw - 92) / 2.0, 108, 92, 18)];
     _currentTimeLabel.textAlignment = NSTextAlignmentCenter;
     _currentTimeLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium];
-    _currentTimeLabel.textColor = [UIColor secondaryLabelColor];
+    _currentTimeLabel.textColor = SMColorSecondaryLabel();
     [trimCard addSubview:_currentTimeLabel];
 
     _endTimeLabel = [[UILabel alloc] initWithFrame:CGRectMake(cw - 106, 108, 92, 18)];
     _endTimeLabel.textAlignment = NSTextAlignmentRight;
     _endTimeLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightSemibold];
-    _endTimeLabel.textColor = [UIColor labelColor];
+    _endTimeLabel.textColor = SMColorLabel();
     [trimCard addSubview:_endTimeLabel];
 
     UIButton *sMinus = [self makeNudgeButton:@"-1s" frame:CGRectMake(14, 130, 46, 26) action:@selector(nudgeStartMinus)];
@@ -443,14 +439,14 @@
 
     // Metadata Card (Title & Artist)
     UIView *metaCard = [[UIView alloc] initWithFrame:CGRectMake(16, y, W - 32, 98)];
-    metaCard.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
+    metaCard.backgroundColor = SMColorSecondarySystemGroupedBackground();
     metaCard.layer.cornerRadius = 16.0;
     [_scrollView addSubview:metaCard];
 
     UILabel *tLbl = [[UILabel alloc] initWithFrame:CGRectMake(16, 0, 64, 49)];
     tLbl.text = @"Title";
     tLbl.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
-    tLbl.textColor = [UIColor secondaryLabelColor];
+    tLbl.textColor = SMColorSecondaryLabel();
     [metaCard addSubview:tLbl];
 
     _titleField = [[UITextField alloc] initWithFrame:CGRectMake(84, 0, cw - 98, 49)];
@@ -463,13 +459,13 @@
     [metaCard addSubview:_titleField];
 
     UIView *sep = [[UIView alloc] initWithFrame:CGRectMake(16, 49, cw - 16, 0.5)];
-    sep.backgroundColor = [UIColor separatorColor];
+    sep.backgroundColor = SMColorSeparator();
     [metaCard addSubview:sep];
 
     UILabel *aLbl = [[UILabel alloc] initWithFrame:CGRectMake(16, 49, 64, 49)];
     aLbl.text = @"Artist";
     aLbl.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
-    aLbl.textColor = [UIColor secondaryLabelColor];
+    aLbl.textColor = SMColorSecondaryLabel();
     [metaCard addSubview:aLbl];
 
     _artistField = [[UITextField alloc] initWithFrame:CGRectMake(84, 49, cw - 98, 49)];
@@ -492,9 +488,9 @@
 
     UIView *hud = [[UIView alloc] initWithFrame:CGRectMake((W - 190) / 2.0, 220, 190, 114)];
     hud.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
-    hud.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
+    hud.backgroundColor = SMColorSecondarySystemGroupedBackground();
     hud.layer.cornerRadius = 16.0;
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:SMSpinnerStyleLarge()];
     _spinner.center = CGPointMake(95, 42);
     [hud addSubview:_spinner];
 
@@ -521,14 +517,11 @@
 - (UIButton *)makePillButton:(NSString *)title symbol:(NSString *)sym frame:(CGRect)frame action:(SEL)sel {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     b.frame = frame;
-    b.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
-    b.tintColor = [UIColor systemPinkColor];
+    b.backgroundColor = SMColorSecondarySystemGroupedBackground();
+    b.tintColor = SMColorSystemPink();
     b.layer.cornerRadius = 12.0;
     b.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
-    [b setTitle:[NSString stringWithFormat:@" %@", title] forState:UIControlStateNormal];
-    if (@available(iOS 13.0, *)) {
-        [b setImage:[UIImage systemImageNamed:sym] forState:UIControlStateNormal];
-    }
+    SMSetPillButtonContent(b, title, sym, [sym isEqualToString:@"xmark.circle"] ? @"×" : @"▣");
     if (sel) {
         [b addTarget:self action:sel forControlEvents:UIControlEventTouchUpInside];
     }
@@ -538,8 +531,8 @@
 - (UIButton *)makeNudgeButton:(NSString *)title frame:(CGRect)frame action:(SEL)sel {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     b.frame = frame;
-    b.backgroundColor = [UIColor tertiarySystemFillColor];
-    b.tintColor = [UIColor labelColor];
+    b.backgroundColor = SMColorTertiarySystemFill();
+    b.tintColor = SMColorLabel();
     b.layer.cornerRadius = 8.0;
     b.titleLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightSemibold];
     [b setTitle:title forState:UIControlStateNormal];
@@ -596,20 +589,14 @@
         }
         [self.previewPlayer play];
         self.isPreviewPlaying = YES;
-        if (@available(iOS 13.0, *)) {
-            UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:28 weight:UIImageSymbolWeightMedium];
-            [self.previewPlayBtn setImage:[UIImage systemImageNamed:@"pause.circle.fill" withConfiguration:cfg] forState:UIControlStateNormal];
-        }
+        SMSetButtonSymbolOrText(self.previewPlayBtn, @"pause.circle.fill", 28, UIFontWeightMedium, @"❚❚");
     }
 }
 
 - (void)pausePreview {
     [self.previewPlayer pause];
     self.isPreviewPlaying = NO;
-    if (@available(iOS 13.0, *)) {
-        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:28 weight:UIImageSymbolWeightMedium];
-        [self.previewPlayBtn setImage:[UIImage systemImageNamed:@"play.circle.fill" withConfiguration:cfg] forState:UIControlStateNormal];
-    }
+    SMSetButtonSymbolOrText(self.previewPlayBtn, @"play.circle.fill", 28, UIFontWeightMedium, @"▶");
 }
 
 - (void)seekPreviewTo:(double)sec {
@@ -681,22 +668,35 @@
         self.coverSourceLabel.text = source;
         self.clearCoverBtn.enabled = YES;
         self.clearCoverBtn.alpha = 1.0;
-        self.clearCoverBtn.tintColor = [UIColor systemRedColor];
+        self.clearCoverBtn.tintColor = SMColorSystemRed();
     } else {
         self.coverImageView.contentMode = UIViewContentModeScaleAspectFit;
-        if (@available(iOS 13.0, *)) {
-            UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:48 weight:UIImageSymbolWeightMedium];
-            self.coverImageView.image = [UIImage systemImageNamed:@"music.note" withConfiguration:cfg];
-        }
+        SMSetArtworkPlaceholder(self.coverImageView, SMColorSystemPink(), 48);
         self.coverSourceLabel.text = @"No Cover Selected (Can set later too)";
         self.clearCoverBtn.enabled = NO;
         self.clearCoverBtn.alpha = 0.5;
-        self.clearCoverBtn.tintColor = [UIColor secondaryLabelColor];
+        self.clearCoverBtn.tintColor = SMColorSecondaryLabel();
     }
 }
 
 - (void)clearCoverTapped {
     [self applySelectedCover:nil sourceText:nil];
+}
+
+- (void)pickCoverFallbackTapped:(UIButton *)sender {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Cover Photo" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [ac addAction:[UIAlertAction actionWithTitle:@"From Photos" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self pickCoverFromPhotos];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"From Files" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self pickCoverFromFiles];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    if (ac.popoverPresentationController) {
+        ac.popoverPresentationController.sourceView = sender;
+        ac.popoverPresentationController.sourceRect = sender.bounds;
+    }
+    [self presentViewController:ac animated:YES completion:nil];
 }
 
 - (void)pickCoverFromPhotos {
@@ -705,6 +705,12 @@
         cfg.filter = [PHPickerFilter imagesFilter];
         cfg.selectionLimit = 1;
         PHPickerViewController *picker = [[PHPickerViewController alloc] initWithConfiguration:cfg];
+        picker.delegate = self;
+        [self presentViewController:picker animated:YES completion:nil];
+    } else {
+        UIImagePickerController *picker = [[UIImagePickerController alloc] init];
+        picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
+        picker.mediaTypes = @[SMUTIImage];
         picker.delegate = self;
         [self presentViewController:picker animated:YES completion:nil];
     }
@@ -716,7 +722,23 @@
         picker.delegate = self;
         picker.allowsMultipleSelection = NO;
         [self presentViewController:picker animated:YES completion:nil];
+    } else {
+        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[SMUTIImage] inMode:UIDocumentPickerModeImport];
+        picker.delegate = self;
+        [self presentViewController:picker animated:YES completion:nil];
     }
+}
+
+- (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary<NSString *,id> *)info {
+    [picker dismissViewControllerAnimated:YES completion:nil];
+    UIImage *img = info[UIImagePickerControllerOriginalImage];
+    if (img) {
+        [self applySelectedCover:[self scaledCoverImage:img] sourceText:@"Selected Photo Cover"];
+    }
+}
+
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    [picker dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)picker:(PHPickerViewController *)picker didFinishPicking:(NSArray<PHPickerResult *> *)results API_AVAILABLE(ios(14.0)) {

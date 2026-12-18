@@ -1,6 +1,7 @@
 #import "SMEqualizerViewController.h"
 #import "SMAudioEngine.h"
 #import "SMAudioShim.h"
+#import "SMCompat.h"
 
 @interface SMEqualizerViewController ()
 @property (nonatomic, strong) UISwitch *eqSwitch;
@@ -16,7 +17,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Equalizer";
-    self.view.backgroundColor = [UIColor systemGroupedBackgroundColor];
+    self.view.backgroundColor = SMColorSystemGroupedBackground();
 
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
                                                                                            target:self
@@ -27,7 +28,7 @@
 
     // Master EQ toggle row
     UIView *toggleCard = [[UIView alloc] initWithFrame:CGRectMake(16, 76, W - 32, 52)];
-    toggleCard.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
+    toggleCard.backgroundColor = SMColorSecondarySystemGroupedBackground();
     toggleCard.layer.cornerRadius = 14;
     toggleCard.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [self.view addSubview:toggleCard];
@@ -59,7 +60,7 @@
 
     // 10-band vertical sliders card
     UIView *bandsCard = [[UIView alloc] initWithFrame:CGRectMake(16, 192, W - 32, 260)];
-    bandsCard.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
+    bandsCard.backgroundColor = SMColorSecondarySystemGroupedBackground();
     bandsCard.layer.cornerRadius = 16;
     bandsCard.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [self.view addSubview:bandsCard];
@@ -75,7 +76,7 @@
         UILabel *valLbl = [[UILabel alloc] initWithFrame:CGRectMake(cx - 18, 12, 36, 16)];
         valLbl.font = [UIFont monospacedDigitSystemFontOfSize:10 weight:UIFontWeightMedium];
         valLbl.textAlignment = NSTextAlignmentCenter;
-        valLbl.textColor = [UIColor secondaryLabelColor];
+        valLbl.textColor = SMColorSecondaryLabel();
         float g = [eng gainForBand:i];
         valLbl.text = [NSString stringWithFormat:@"%+.0f", g];
         [bandsCard addSubview:valLbl];
@@ -86,7 +87,7 @@
         slider.maximumValue = 12.0f;
         slider.value = g;
         slider.tag = i;
-        slider.tintColor = [UIColor systemPinkColor];
+        slider.tintColor = SMColorSystemPink();
         slider.transform = CGAffineTransformMakeRotation(-M_PI_2);
         slider.center = CGPointMake(cx, 126);
         [slider addTarget:self action:@selector(bandSliderChanged:) forControlEvents:UIControlEventValueChanged];
@@ -96,14 +97,14 @@
         UILabel *freqLbl = [[UILabel alloc] initWithFrame:CGRectMake(cx - 18, 226, 36, 18)];
         freqLbl.font = [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
         freqLbl.textAlignment = NSTextAlignmentCenter;
-        freqLbl.textColor = [UIColor labelColor];
+        freqLbl.textColor = SMColorLabel();
         freqLbl.text = labels[i];
         [bandsCard addSubview:freqLbl];
     }
 
     // Bass Boost card
     UIView *bassCard = [[UIView alloc] initWithFrame:CGRectMake(16, 466, W - 32, 86)];
-    bassCard.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
+    bassCard.backgroundColor = SMColorSecondarySystemGroupedBackground();
     bassCard.layer.cornerRadius = 16;
     bassCard.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [self.view addSubview:bassCard];
@@ -117,14 +118,14 @@
     _bassSlider.minimumValue = 0.0f;
     _bassSlider.maximumValue = 1.0f;
     _bassSlider.value = eng.bassBoost;
-    _bassSlider.tintColor = [UIColor systemPinkColor];
+    _bassSlider.tintColor = SMColorSystemPink();
     _bassSlider.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [_bassSlider addTarget:self action:@selector(bassChanged:) forControlEvents:UIControlEventValueChanged];
     [bassCard addSubview:_bassSlider];
 
     // Smart 150% Volume Booster + Caffeine Mode
     UIView *boostCard = [[UIView alloc] initWithFrame:CGRectMake(16, 564, W - 32, 166)];
-    boostCard.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
+    boostCard.backgroundColor = SMColorSecondarySystemGroupedBackground();
     boostCard.layer.cornerRadius = 16;
     boostCard.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [self.view addSubview:boostCard];
@@ -143,13 +144,13 @@
 
     UILabel *boostNote = [[UILabel alloc] initWithFrame:CGRectMake(16, 40, W - 64, 58)];
     boostNote.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightRegular];
-    boostNote.textColor = [UIColor secondaryLabelColor];
+    boostNote.textColor = SMColorSecondaryLabel();
     boostNote.numberOfLines = 0;
     boostNote.text = @"Smartly lifts quiet songs up to 150% with soft-limiting. Note: This does not increase the hardware max volume of your speakers—it brings quieter songs up to your speakers\x27 max volume.";
     [boostCard addSubview:boostNote];
 
     UIView *sep = [[UIView alloc] initWithFrame:CGRectMake(16, 108, W - 64, 0.5)];
-    sep.backgroundColor = [UIColor separatorColor];
+    sep.backgroundColor = SMColorSeparator();
     [boostCard addSubview:sep];
 
     UILabel *cafTitle = [[UILabel alloc] initWithFrame:CGRectMake(16, 114, W - 110, 44)];

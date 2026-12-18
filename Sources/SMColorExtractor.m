@@ -1,4 +1,5 @@
 #import "SMColorExtractor.h"
+#import "SMCompat.h"
 
 @implementation SMColorExtractor
 
@@ -77,7 +78,7 @@
     } else if (total > 0) {
         primary = [UIColor colorWithRed:avgR / total green:avgG / total blue:avgB / total alpha:1.0];
     } else {
-        primary = [UIColor systemPinkColor];
+        primary = SMColorSystemPink();
     }
 
     if (binWeight[top2] > 0.1 && top2 != top1) {

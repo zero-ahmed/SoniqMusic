@@ -1,4 +1,5 @@
 #import "SMVisualizerView.h"
+#import "SMCompat.h"
 #import "SMAudioShim.h"
 #import <Accelerate/Accelerate.h>
 
@@ -103,7 +104,7 @@ static void sm_roundedRectPointAndNormal(CGPoint center, CGSize size, CGFloat co
         self.userInteractionEnabled = NO;
 
         _primaryCol = [UIColor systemPinkColor];
-        _secondaryCol = [UIColor systemIndigoColor];
+        _secondaryCol = SMColorSystemIndigo();
         _deepCol = [UIColor colorWithRed:0.07 green:0.05 blue:0.12 alpha:1.0];
 
         _bgGradient = [CAGradientLayer layer];
@@ -185,7 +186,7 @@ static void sm_roundedRectPointAndNormal(CGPoint center, CGSize size, CGFloat co
 
 - (void)updateWithPrimaryColor:(UIColor *)primary secondaryColor:(UIColor *)secondary deepColor:(UIColor *)deep animated:(BOOL)animated {
     _primaryCol = primary ?: [UIColor systemPinkColor];
-    _secondaryCol = secondary ?: [UIColor systemIndigoColor];
+    _secondaryCol = secondary ?: SMColorSystemIndigo();
     _deepCol = deep ?: [UIColor colorWithWhite:0.08 alpha:1.0];
 
     NSArray *colors = @[

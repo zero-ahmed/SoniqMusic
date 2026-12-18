@@ -1,9 +1,10 @@
 #import "SMTrackActions.h"
 #import "SMAudioEngine.h"
+#import "SMCompat.h"
 #import <PhotosUI/PhotosUI.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
-@interface SMTrackActions () <PHPickerViewControllerDelegate, UIDocumentPickerDelegate>
+@interface SMTrackActions () <PHPickerViewControllerDelegate, UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate>
 @property (nonatomic, strong) SMTrack *pendingCoverTrack;
 @property (nonatomic, weak) UIViewController *hostVC;
 @end
@@ -44,29 +45,39 @@
 }
 
 + (void)pickCoverFromPhotosForTrack:(SMTrack *)track fromViewController:(UIViewController *)vc {
-    if (@available(iOS 14.0, *)) {
-        SMTrackActions *mgr = [self sharedActions];
-        mgr.pendingCoverTrack = track;
-        mgr.hostVC = vc;
+    SMTrackActions *mgr = [self sharedActions];
+    mgr.pendingCoverTrack = track;
+    mgr.hostVC = vc;
 
+    if (@available(iOS 14.0, *)) {
         PHPickerConfiguration *cfg = [[PHPickerConfiguration alloc] init];
         cfg.filter = [PHPickerFilter imagesFilter];
         cfg.selectionLimit = 1;
         PHPickerViewController *picker = [[PHPickerViewController alloc] initWithConfiguration:cfg];
         picker.delegate = mgr;
         [vc presentViewController:picker animated:YES completion:nil];
+    } else {
+        UIImagePickerController *picker = [[UIImagePickerController alloc] init];
+        picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
+        picker.mediaTypes = @[SMUTIImage];
+        picker.delegate = mgr;
+        [vc presentViewController:picker animated:YES completion:nil];
     }
 }
 
 + (void)pickCoverFromFilesForTrack:(SMTrack *)track fromViewController:(UIViewController *)vc {
-    if (@available(iOS 14.0, *)) {
-        SMTrackActions *mgr = [self sharedActions];
-        mgr.pendingCoverTrack = track;
-        mgr.hostVC = vc;
+    SMTrackActions *mgr = [self sharedActions];
+    mgr.pendingCoverTrack = track;
+    mgr.hostVC = vc;
 
+    if (@available(iOS 14.0, *)) {
         UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeImage] asCopy:YES];
         picker.delegate = mgr;
         picker.allowsMultipleSelection = NO;
+        [vc presentViewController:picker animated:YES completion:nil];
+    } else {
+        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[SMUTIImage] inMode:UIDocumentPickerModeImport];
+        picker.delegate = mgr;
         [vc presentViewController:picker animated:YES completion:nil];
     }
 }
@@ -80,6 +91,40 @@
         avc.popoverPresentationController.sourceRect = sourceView ? sourceView.bounds : CGRectMake(vc.view.bounds.size.width / 2.0, vc.view.bounds.size.height / 2.0, 1, 1);
     }
     [vc presentViewController:avc animated:YES completion:nil];
+}
+
++ (void)presentActionSheetForTrack:(SMTrack *)track
+                fromViewController:(UIViewController *)vc
+                        sourceView:(UIView *)sourceView {
+    if (!track || !vc) return;
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:track.title ?: @"Track"
+                                                                message:nil
+                                                         preferredStyle:UIAlertControllerStyleActionSheet];
+    NSString *favTitle = track.isFavorite ? @"Remove Favorite" : @"Favorite Track";
+    [ac addAction:[UIAlertAction actionWithTitle:favTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [[SMAudioEngine sharedEngine] toggleFavoriteForTrack:track];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Rename Track" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [SMTrackActions promptRenameForTrack:track fromViewController:vc];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Set Cover from Photos" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [SMTrackActions pickCoverFromPhotosForTrack:track fromViewController:vc];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Set Cover from Files" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [SMTrackActions pickCoverFromFilesForTrack:track fromViewController:vc];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Reset Cover" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
+        [[SMAudioEngine sharedEngine] setCoverImage:nil forTrack:track];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Share (LocalSend, Files...)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [SMTrackActions shareTrack:track fromViewController:vc sourceView:sourceView];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    if (ac.popoverPresentationController) {
+        ac.popoverPresentationController.sourceView = sourceView ?: vc.view;
+        ac.popoverPresentationController.sourceRect = sourceView ? sourceView.bounds : CGRectMake(vc.view.bounds.size.width / 2.0, vc.view.bounds.size.height / 2.0, 1, 1);
+    }
+    [vc presentViewController:ac animated:YES completion:nil];
 }
 
 + (UIMenu *)actionMenuForTrack:(SMTrack *)track
@@ -157,15 +202,42 @@
     }
 }
 
+#pragma mark - UIImagePickerControllerDelegate (iOS 9–13)
+
+- (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary<NSString *,id> *)info {
+    [picker dismissViewControllerAnimated:YES completion:nil];
+    SMTrack *targetTrack = self.pendingCoverTrack;
+    self.pendingCoverTrack = nil;
+    if (!targetTrack) return;
+    UIImage *img = info[UIImagePickerControllerOriginalImage];
+    if (img) {
+        [[SMAudioEngine sharedEngine] setCoverImage:img forTrack:targetTrack];
+    }
+}
+
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    self.pendingCoverTrack = nil;
+    [picker dismissViewControllerAnimated:YES completion:nil];
+}
+
 #pragma mark - UIDocumentPickerDelegate
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    [self handlePickedCoverURL:urls.firstObject];
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentAtURL:(NSURL *)url {
+    [self handlePickedCoverURL:url];
+}
+
+- (void)handlePickedCoverURL:(NSURL *)url {
     SMTrack *targetTrack = self.pendingCoverTrack;
     self.pendingCoverTrack = nil;
-    NSURL *url = urls.firstObject;
     if (!url || !targetTrack) return;
 
+    BOOL scoped = [url startAccessingSecurityScopedResource];
     NSData *data = [NSData dataWithContentsOfURL:url];
+    if (scoped) [url stopAccessingSecurityScopedResource];
     UIImage *img = data ? [UIImage imageWithData:data] : nil;
     if (img) {
         [[SMAudioEngine sharedEngine] setCoverImage:img forTrack:targetTrack];

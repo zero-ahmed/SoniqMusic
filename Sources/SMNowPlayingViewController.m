@@ -3,6 +3,7 @@
 #import "SMVisualizerView.h"
 #import "SMEqualizerViewController.h"
 #import "SMTrackActions.h"
+#import "SMCompat.h"
 
 typedef NS_ENUM(NSInteger, SMArtworkStyle) {
     SMArtworkStyleRound = 0,
@@ -84,41 +85,37 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     _eqBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     _eqBtn.frame = CGRectMake(W - 56, 22, 36, 36);
     _eqBtn.tintColor = [UIColor whiteColor];
-    if (@available(iOS 13.0, *)) {
-        [_eqBtn setImage:[UIImage systemImageNamed:@"slider.vertical.3"] forState:UIControlStateNormal];
-    }
+    SMSetButtonSymbolOrText(_eqBtn, @"slider.vertical.3", 18, UIFontWeightSemibold, @"EQ");
     [_eqBtn addTarget:self action:@selector(openEQ) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_eqBtn];
 
     _vizModeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     _vizModeBtn.frame = CGRectMake(W - 98, 22, 36, 36);
     _vizModeBtn.tintColor = [UIColor whiteColor];
-    if (@available(iOS 13.0, *)) {
-        [_vizModeBtn setImage:[UIImage systemImageNamed:@"waveform"] forState:UIControlStateNormal];
-    }
+    SMSetButtonSymbolOrText(_vizModeBtn, @"waveform", 18, UIFontWeightSemibold, @"≈");
     if (@available(iOS 14.0, *)) {
         _vizModeBtn.showsMenuAsPrimaryAction = YES;
         _vizModeBtn.menu = [self buildVisualizerMenu];
+    } else {
+        [_vizModeBtn addTarget:self action:@selector(vizMenuFallbackTapped:) forControlEvents:UIControlEventTouchUpInside];
     }
     [self.view addSubview:_vizModeBtn];
 
     _artworkStyleBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     _artworkStyleBtn.frame = CGRectMake(W - 140, 22, 36, 36);
     _artworkStyleBtn.tintColor = [UIColor whiteColor];
-    if (@available(iOS 13.0, *)) {
-        [_artworkStyleBtn setImage:[UIImage systemImageNamed:@"circle.inset.filled"] forState:UIControlStateNormal];
-    }
+    SMSetButtonSymbolOrText(_artworkStyleBtn, @"circle.inset.filled", 18, UIFontWeightSemibold, @"◉");
     if (@available(iOS 14.0, *)) {
         _artworkStyleBtn.showsMenuAsPrimaryAction = YES;
         _artworkStyleBtn.menu = [self buildArtworkMenu];
+    } else {
+        [_artworkStyleBtn addTarget:self action:@selector(artworkMenuFallbackTapped:) forControlEvents:UIControlEventTouchUpInside];
     }
     [self.view addSubview:_artworkStyleBtn];
 
     _caffeineBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     _caffeineBtn.frame = CGRectMake(W - 182, 22, 36, 36);
-    if (@available(iOS 13.0, *)) {
-        [_caffeineBtn setImage:[UIImage systemImageNamed:@"cup.and.saucer.fill"] forState:UIControlStateNormal];
-    }
+    SMSetButtonSymbolOrText(_caffeineBtn, @"cup.and.saucer.fill", 17, UIFontWeightSemibold, @"☕");
     [_caffeineBtn addTarget:self action:@selector(toggleCaffeine) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_caffeineBtn];
 
@@ -164,22 +161,18 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     _favBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     _favBtn.frame = CGRectMake(W - 96, infoY + 8, 34, 34);
     _favBtn.tintColor = [UIColor colorWithWhite:1.0 alpha:0.65];
-    if (@available(iOS 13.0, *)) {
-        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightSemibold];
-        [_favBtn setImage:[UIImage systemImageNamed:@"heart" withConfiguration:cfg] forState:UIControlStateNormal];
-    }
+    SMSetButtonSymbolOrText(_favBtn, @"heart", 19, UIFontWeightSemibold, @"♡");
     [_favBtn addTarget:self action:@selector(favoriteTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_favBtn];
 
     _moreBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     _moreBtn.frame = CGRectMake(W - 56, infoY + 8, 34, 34);
     _moreBtn.tintColor = [UIColor whiteColor];
-    if (@available(iOS 13.0, *)) {
-        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:20 weight:UIImageSymbolWeightSemibold];
-        [_moreBtn setImage:[UIImage systemImageNamed:@"ellipsis.circle.fill" withConfiguration:cfg] forState:UIControlStateNormal];
-    }
+    SMSetButtonSymbolOrText(_moreBtn, @"ellipsis.circle.fill", 20, UIFontWeightSemibold, @"•••");
     if (@available(iOS 14.0, *)) {
         _moreBtn.showsMenuAsPrimaryAction = YES;
+    } else {
+        [_moreBtn addTarget:self action:@selector(moreFallbackTapped:) forControlEvents:UIControlEventTouchUpInside];
     }
     [self.view addSubview:_moreBtn];
 
@@ -314,7 +307,7 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
 - (void)toggleCaffeine {
     SMAudioEngine *eng = [SMAudioEngine sharedEngine];
     eng.caffeineEnabled = !eng.caffeineEnabled;
-    self.caffeineBtn.tintColor = eng.caffeineEnabled ? [UIColor systemYellowColor] : [UIColor colorWithWhite:1.0 alpha:0.65];
+    self.caffeineBtn.tintColor = eng.caffeineEnabled ? SMColorSystemYellow() : [UIColor colorWithWhite:1.0 alpha:0.65];
     [self updateTrackActionButtons];
 }
 
@@ -322,13 +315,63 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     b.frame = frame;
     b.tintColor = [UIColor whiteColor];
-    if (@available(iOS 13.0, *)) {
-        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:pt weight:UIImageSymbolWeightSemibold];
-        [b setImage:[UIImage systemImageNamed:symbol withConfiguration:cfg] forState:UIControlStateNormal];
-    }
+    NSString *fallback = @"•";
+    if ([symbol isEqualToString:@"backward.fill"]) fallback = @"⏮";
+    else if ([symbol isEqualToString:@"forward.fill"]) fallback = @"⏭";
+    else if ([symbol isEqualToString:@"shuffle"]) fallback = @"⇄";
+    else if ([symbol isEqualToString:@"repeat"]) fallback = @"↻";
+    SMSetButtonSymbolOrText(b, symbol, pt, UIFontWeightSemibold, fallback);
     [b addTarget:self action:sel forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:b];
     return b;
+}
+
+- (void)vizMenuFallbackTapped:(UIButton *)sender {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Background Equalizer" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    NSArray *posTitles = @[@"Position: Bottom", @"Position: Around Picture", @"Position: Hidden"];
+    for (NSInteger i = 0; i < 3; i++) {
+        [ac addAction:[UIAlertAction actionWithTitle:posTitles[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            self.visualizerView.position = (SMVisualizerPosition)i;
+            [[NSUserDefaults standardUserDefaults] setInteger:i forKey:kSMVizPosKey];
+        }]];
+    }
+    NSArray *styleTitles = @[@"Style: Bars", @"Style: Glow Rings"];
+    for (NSInteger i = 0; i < 2; i++) {
+        [ac addAction:[UIAlertAction actionWithTitle:styleTitles[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            self.visualizerView.style = (SMVisualizerStyle)i;
+            [[NSUserDefaults standardUserDefaults] setInteger:i forKey:kSMVizStyleKey];
+        }]];
+    }
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    if (ac.popoverPresentationController) {
+        ac.popoverPresentationController.sourceView = sender;
+        ac.popoverPresentationController.sourceRect = sender.bounds;
+    }
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+- (void)artworkMenuFallbackTapped:(UIButton *)sender {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Album Artwork" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    NSArray *titles = @[@"Round", @"Spinning Vinyl", @"Rounded Card", @"No Picture"];
+    for (NSInteger i = 0; i < 4; i++) {
+        [ac addAction:[UIAlertAction actionWithTitle:titles[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            self.artworkStyle = (SMArtworkStyle)i;
+            [[NSUserDefaults standardUserDefaults] setInteger:i forKey:kSMArtworkStyleKey];
+            [self applyArtworkStyle];
+        }]];
+    }
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    if (ac.popoverPresentationController) {
+        ac.popoverPresentationController.sourceView = sender;
+        ac.popoverPresentationController.sourceRect = sender.bounds;
+    }
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+- (void)moreFallbackTapped:(UIButton *)sender {
+    SMTrack *track = [SMAudioEngine sharedEngine].currentTrack;
+    if (!track) return;
+    [SMTrackActions presentActionSheetForTrack:track fromViewController:self sourceView:sender];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -362,9 +405,8 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
 
     if (track.artwork) {
         self.artworkImageView.image = track.artwork;
-    } else if (@available(iOS 13.0, *)) {
-        self.artworkImageView.image = [UIImage systemImageNamed:@"music.note"];
-        self.artworkImageView.tintColor = [UIColor colorWithWhite:1.0 alpha:0.6];
+    } else {
+        SMSetArtworkPlaceholder(self.artworkImageView, [UIColor colorWithWhite:1.0 alpha:0.6], 56);
     }
 
     [self.visualizerView updateWithPrimaryColor:track.primaryColor
@@ -378,12 +420,8 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
 - (void)updateTrackActionButtons {
     SMTrack *track = [SMAudioEngine sharedEngine].currentTrack;
     if (!track) return;
-    if (@available(iOS 13.0, *)) {
-        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightSemibold];
-        NSString *sym = track.isFavorite ? @"heart.fill" : @"heart";
-        [self.favBtn setImage:[UIImage systemImageNamed:sym withConfiguration:cfg] forState:UIControlStateNormal];
-    }
-    self.favBtn.tintColor = track.isFavorite ? [UIColor systemPinkColor] : [UIColor colorWithWhite:1.0 alpha:0.65];
+    SMSetButtonSymbolOrText(self.favBtn, track.isFavorite ? @"heart.fill" : @"heart", 19, UIFontWeightSemibold, track.isFavorite ? @"♥" : @"♡");
+    self.favBtn.tintColor = track.isFavorite ? SMColorSystemPink() : [UIColor colorWithWhite:1.0 alpha:0.65];
     if (@available(iOS 14.0, *)) {
         self.moreBtn.menu = [SMTrackActions actionMenuForTrack:track fromViewController:self sourceView:self.moreBtn];
     }
@@ -397,18 +435,14 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
 
 - (void)refreshPlaybackState {
     SMAudioEngine *eng = [SMAudioEngine sharedEngine];
-    if (@available(iOS 13.0, *)) {
-        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:40 weight:UIImageSymbolWeightBold];
-        NSString *sym = eng.isPlaying ? @"pause.fill" : @"play.fill";
-        [self.playPauseBtn setImage:[UIImage systemImageNamed:sym withConfiguration:cfg] forState:UIControlStateNormal];
+    SMSetButtonSymbolOrText(self.playPauseBtn, eng.isPlaying ? @"pause.fill" : @"play.fill", 40, UIFontWeightBold, eng.isPlaying ? @"❚❚" : @"▶");
+    self.shuffleBtn.tintColor = eng.shuffleEnabled ? SMColorSystemPink() : [UIColor colorWithWhite:1.0 alpha:0.6];
+    NSString *repSym = (eng.repeatMode == SMRepeatModeOne) ? @"repeat.1" : @"repeat";
+    NSString *repFallback = (eng.repeatMode == SMRepeatModeOne) ? @"↻1" : @"↻";
+    SMSetButtonSymbolOrText(self.repeatBtn, repSym, 18, UIFontWeightSemibold, repFallback);
+    self.repeatBtn.tintColor = (eng.repeatMode != SMRepeatModeOff) ? SMColorSystemPink() : [UIColor colorWithWhite:1.0 alpha:0.6];
 
-        self.shuffleBtn.tintColor = eng.shuffleEnabled ? [UIColor systemPinkColor] : [UIColor colorWithWhite:1.0 alpha:0.6];
-        NSString *repSym = (eng.repeatMode == SMRepeatModeOne) ? @"repeat.1" : @"repeat";
-        [self.repeatBtn setImage:[UIImage systemImageNamed:repSym] forState:UIControlStateNormal];
-        self.repeatBtn.tintColor = (eng.repeatMode != SMRepeatModeOff) ? [UIColor systemPinkColor] : [UIColor colorWithWhite:1.0 alpha:0.6];
-    }
-
-    self.caffeineBtn.tintColor = eng.caffeineEnabled ? [UIColor systemYellowColor] : [UIColor colorWithWhite:1.0 alpha:0.65];
+    self.caffeineBtn.tintColor = eng.caffeineEnabled ? SMColorSystemYellow() : [UIColor colorWithWhite:1.0 alpha:0.65];
     [self updateTrackActionButtons];
 
     CGFloat targetScale = eng.isPlaying ? 1.0 : 0.88;

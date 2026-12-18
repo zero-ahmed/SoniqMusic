@@ -5,6 +5,8 @@
 #import "SMEqualizerViewController.h"
 #import "SMVideoImportViewController.h"
 #import "SMTrackActions.h"
+#import "SMCompat.h"
+#import <MobileCoreServices/MobileCoreServices.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <PhotosUI/PhotosUI.h>
 
@@ -13,7 +15,7 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
     SMLibraryPickerModeVideo = 1
 };
 
-@interface SMLibraryViewController () <UITableViewDataSource, UITableViewDelegate, UISearchResultsUpdating, UIDocumentPickerDelegate, PHPickerViewControllerDelegate>
+@interface SMLibraryViewController () <UITableViewDataSource, UITableViewDelegate, UISearchResultsUpdating, UIDocumentPickerDelegate, PHPickerViewControllerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate>
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) SMMiniPlayerBar *miniPlayer;
 @property (nonatomic, strong) UILabel *emptyLabel;
@@ -30,9 +32,11 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Library";
-    self.view.backgroundColor = [UIColor systemBackgroundColor];
-    self.navigationController.navigationBar.prefersLargeTitles = YES;
-    self.navigationController.navigationBar.tintColor = [UIColor systemPinkColor];
+    self.view.backgroundColor = SMColorSystemBackground();
+    if (@available(iOS 11.0, *)) {
+        self.navigationController.navigationBar.prefersLargeTitles = YES;
+    }
+    self.navigationController.navigationBar.tintColor = SMColorSystemPink();
 
     UIBarButtonItem *importBtn = nil;
     if (@available(iOS 14.0, *)) {
@@ -59,19 +63,28 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
     } else {
         importBtn = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd
                                                                   target:self
-                                                                  action:@selector(importTapped)];
+                                                                  action:@selector(importMenuFallbackTapped:)];
     }
-    UIBarButtonItem *eqBtn = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"slider.vertical.3"]
-                                                              style:UIBarButtonItemStylePlain
-                                                             target:self
-                                                             action:@selector(eqTapped)];
+    UIBarButtonItem *eqBtn = nil;
+    if (@available(iOS 13.0, *)) {
+        eqBtn = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"slider.vertical.3"]
+                                                 style:UIBarButtonItemStylePlain
+                                                target:self
+                                                action:@selector(eqTapped)];
+    } else {
+        eqBtn = [[UIBarButtonItem alloc] initWithTitle:@"EQ"
+                                                 style:UIBarButtonItemStylePlain
+                                                target:self
+                                                action:@selector(eqTapped)];
+    }
     self.navigationItem.rightBarButtonItems = @[importBtn, eqBtn];
 
     UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
     search.searchResultsUpdater = self;
-    search.obscuresBackgroundDuringPresentation = NO;
+    if (@available(iOS 9.1, *)) {
+        search.obscuresBackgroundDuringPresentation = NO;
+    }
     search.searchBar.placeholder = @"Songs, Artists, Formats";
-    self.navigationItem.searchController = search;
     self.definesPresentationContext = YES;
 
     _tableView = [[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStylePlain];
@@ -81,14 +94,26 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
     _tableView.contentInset = UIEdgeInsetsMake(0, 0, 88, 0);
     _tableView.scrollIndicatorInsets = UIEdgeInsetsMake(0, 0, 88, 0);
     _tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _tableView.tableHeaderView = [self buildHeaderView];
+    if (@available(iOS 11.0, *)) {
+        self.navigationItem.searchController = search;
+        _tableView.tableHeaderView = [self buildHeaderView];
+    } else {
+        [search.searchBar sizeToFit];
+        UIView *hdr = [self buildHeaderView];
+        CGRect f = hdr.frame;
+        UIView *combo = [[UIView alloc] initWithFrame:CGRectMake(0, 0, f.size.width, search.searchBar.bounds.size.height + f.size.height)];
+        [combo addSubview:search.searchBar];
+        hdr.frame = CGRectMake(0, search.searchBar.bounds.size.height, f.size.width, f.size.height);
+        [combo addSubview:hdr];
+        _tableView.tableHeaderView = combo;
+    }
     [self.view addSubview:_tableView];
 
     _emptyLabel = [[UILabel alloc] initWithFrame:CGRectMake(32, 0, self.view.bounds.size.width - 64, 100)];
     _emptyLabel.center = self.view.center;
     _emptyLabel.numberOfLines = 0;
     _emptyLabel.textAlignment = NSTextAlignmentCenter;
-    _emptyLabel.textColor = [UIColor secondaryLabelColor];
+    _emptyLabel.textColor = SMColorSecondaryLabel();
     _emptyLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
     _emptyLabel.text = @"No offline music found yet.\nTap + to import MP3, FLAC, OGG, WAV, M4A, or folders.";
     [self.view addSubview:_emptyLabel];
@@ -120,10 +145,10 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
 
     UIView *card = [[UIView alloc] initWithFrame:CGRectMake((W - 190) / 2.0, 220, 190, 112)];
     card.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
-    card.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
+    card.backgroundColor = SMColorSecondarySystemGroupedBackground();
     card.layer.cornerRadius = 16.0;
 
-    _busySpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    _busySpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:SMSpinnerStyleLarge()];
     _busySpinner.center = CGPointMake(95, 42);
     [card addSubview:_busySpinner];
 
@@ -156,7 +181,7 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    CGFloat bottomInset = self.view.safeAreaInsets.bottom;
+    CGFloat bottomInset = SMSafeAreaBottom(self.view);
     CGFloat W = self.view.bounds.size.width;
     CGFloat H = self.view.bounds.size.height;
     self.miniPlayer.frame = CGRectMake(12, H - bottomInset - 72, W - 24, 62);
@@ -178,14 +203,11 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
 - (UIButton *)makePillButton:(NSString *)title symbol:(NSString *)sym frame:(CGRect)frame action:(SEL)sel {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     b.frame = frame;
-    b.backgroundColor = [UIColor secondarySystemFillColor];
-    b.tintColor = [UIColor systemPinkColor];
+    b.backgroundColor = SMColorSecondarySystemFill();
+    b.tintColor = SMColorSystemPink();
     b.layer.cornerRadius = 12.0;
     b.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
-    [b setTitle:[NSString stringWithFormat:@" %@", title] forState:UIControlStateNormal];
-    if (@available(iOS 13.0, *)) {
-        [b setImage:[UIImage systemImageNamed:sym] forState:UIControlStateNormal];
-    }
+    SMSetPillButtonContent(b, title, sym, [sym isEqualToString:@"play.fill"] ? @"▶" : @"⇄");
     [b addTarget:self action:sel forControlEvents:UIControlEventTouchUpInside];
     return b;
 }
@@ -227,10 +249,10 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
 
     cell.textLabel.text = track.title;
     cell.textLabel.font = [UIFont systemFontOfSize:16 weight:isCurrent ? UIFontWeightBold : UIFontWeightSemibold];
-    cell.textLabel.textColor = isCurrent ? [UIColor systemPinkColor] : [UIColor labelColor];
+    cell.textLabel.textColor = isCurrent ? SMColorSystemPink() : SMColorLabel();
 
     cell.detailTextLabel.text = [NSString stringWithFormat:@"%@  •  %@", track.artist, track.formatBadge];
-    cell.detailTextLabel.textColor = [UIColor secondaryLabelColor];
+    cell.detailTextLabel.textColor = SMColorSecondaryLabel();
 
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(48, 48), NO, 0);
     UIBezierPath *clip = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, 48, 48) cornerRadius:8];
@@ -238,7 +260,7 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
     if (track.artwork) {
         [track.artwork drawInRect:CGRectMake(0, 0, 48, 48)];
     } else {
-        [(track.primaryColor ?: [UIColor systemPinkColor]) setFill];
+        [(track.primaryColor ?: SMColorSystemPink()) setFill];
         UIRectFill(CGRectMake(0, 0, 48, 48));
     }
     cell.imageView.image = UIGraphicsGetImageFromCurrentImageContext();
@@ -246,25 +268,36 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
 
     UIView *acc = [[UIView alloc] initWithFrame:CGRectMake(0, 0, track.isFavorite ? 62 : 36, 36)];
     if (track.isFavorite) {
-        UIImageView *heart = [[UIImageView alloc] initWithFrame:CGRectMake(0, 9, 18, 18)];
-        heart.contentMode = UIViewContentModeScaleAspectFit;
-        heart.tintColor = [UIColor systemPinkColor];
         if (@available(iOS 13.0, *)) {
+            UIImageView *heart = [[UIImageView alloc] initWithFrame:CGRectMake(0, 9, 18, 18)];
+            heart.contentMode = UIViewContentModeScaleAspectFit;
+            heart.tintColor = SMColorSystemPink();
             heart.image = [UIImage systemImageNamed:@"heart.fill"];
+            [acc addSubview:heart];
+        } else {
+            UILabel *heartLbl = [[UILabel alloc] initWithFrame:CGRectMake(0, 8, 18, 20)];
+            heartLbl.text = @"♥";
+            heartLbl.textColor = SMColorSystemPink();
+            heartLbl.textAlignment = NSTextAlignmentCenter;
+            [acc addSubview:heartLbl];
         }
-        [acc addSubview:heart];
     }
 
     UIButton *moreBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     moreBtn.frame = CGRectMake(track.isFavorite ? 24 : 0, 0, 36, 36);
-    moreBtn.tintColor = [UIColor secondaryLabelColor];
+    moreBtn.tintColor = SMColorSecondaryLabel();
+    moreBtn.tag = indexPath.row;
     if (@available(iOS 13.0, *)) {
         UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:16 weight:UIFontWeightSemibold];
         [moreBtn setImage:[UIImage systemImageNamed:@"ellipsis" withConfiguration:cfg] forState:UIControlStateNormal];
+    } else {
+        [moreBtn setTitle:@"•••" forState:UIControlStateNormal];
     }
     if (@available(iOS 14.0, *)) {
         moreBtn.showsMenuAsPrimaryAction = YES;
         moreBtn.menu = [SMTrackActions actionMenuForTrack:track fromViewController:self sourceView:moreBtn];
+    } else {
+        [moreBtn addTarget:self action:@selector(rowMoreTapped:) forControlEvents:UIControlEventTouchUpInside];
     }
     [acc addSubview:moreBtn];
     cell.accessoryView = acc;
@@ -308,26 +341,65 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
     [eng playTrackAtIndex:arc4random_uniform((uint32_t)eng.library.count)];
 }
 
+- (void)rowMoreTapped:(UIButton *)sender {
+    NSInteger row = sender.tag;
+    if (row < 0 || row >= (NSInteger)self.displayedTracks.count) return;
+    SMTrack *track = self.displayedTracks[row];
+    [SMTrackActions presentActionSheetForTrack:track fromViewController:self sourceView:sender];
+}
+
+- (void)importMenuFallbackTapped:(UIBarButtonItem *)sender {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Add Music"
+                                                                message:nil
+                                                         preferredStyle:UIAlertControllerStyleActionSheet];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Import Audio / Folders" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self importTapped];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Extract Audio from Video (Photos)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self extractVideoFromPhotos];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Extract Audio from Video (Files)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self extractVideoFromFiles];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    if (ac.popoverPresentationController) {
+        ac.popoverPresentationController.barButtonItem = sender;
+    }
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
 - (void)importTapped {
+    self.pickerMode = SMLibraryPickerModeAudio;
     if (@available(iOS 14.0, *)) {
-        self.pickerMode = SMLibraryPickerModeAudio;
         UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
             initForOpeningContentTypes:@[UTTypeAudio, UTTypeFolder]
             asCopy:NO];
         picker.delegate = self;
         picker.allowsMultipleSelection = YES;
         [self presentViewController:picker animated:YES completion:nil];
+    } else {
+        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+            initWithDocumentTypes:@[SMUTIAudio, SMUTIFolder]
+            inMode:UIDocumentPickerModeImport];
+        picker.delegate = self;
+        [self presentViewController:picker animated:YES completion:nil];
     }
 }
 
 - (void)extractVideoFromFiles {
+    self.pickerMode = SMLibraryPickerModeVideo;
     if (@available(iOS 14.0, *)) {
-        self.pickerMode = SMLibraryPickerModeVideo;
         UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
             initForOpeningContentTypes:@[UTTypeMovie, UTTypeVideo]
             asCopy:NO];
         picker.delegate = self;
         picker.allowsMultipleSelection = NO;
+        [self presentViewController:picker animated:YES completion:nil];
+    } else {
+        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+            initWithDocumentTypes:@[SMUTIMovie, SMUTIVideo]
+            inMode:UIDocumentPickerModeImport];
+        picker.delegate = self;
         [self presentViewController:picker animated:YES completion:nil];
     }
 }
@@ -340,7 +412,38 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
         PHPickerViewController *picker = [[PHPickerViewController alloc] initWithConfiguration:cfg];
         picker.delegate = self;
         [self presentViewController:picker animated:YES completion:nil];
+    } else {
+        UIImagePickerController *picker = [[UIImagePickerController alloc] init];
+        picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
+        picker.mediaTypes = @[SMUTIMovie];
+        picker.delegate = self;
+        [self presentViewController:picker animated:YES completion:nil];
     }
+}
+
+- (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary<NSString *,id> *)info {
+    NSURL *mediaURL = info[UIImagePickerControllerMediaURL];
+    [self showBusyHUD:@"Loading Video..."];
+    [picker dismissViewControllerAnimated:YES completion:^{
+        [self hideBusyHUD];
+        if (!mediaURL) return;
+        NSString *ext = mediaURL.pathExtension.length ? mediaURL.pathExtension : @"mov";
+        NSURL *tmpCopy = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
+                                                [NSString stringWithFormat:@"sm_vid_%@.%@", [NSUUID UUID].UUIDString, ext]]];
+        BOOL copied = [[NSFileManager defaultManager] copyItemAtURL:mediaURL toURL:tmpCopy error:nil];
+        NSURL *finalURL = copied ? tmpCopy : mediaURL;
+        SMVideoImportViewController *vc = [[SMVideoImportViewController alloc] initWithVideoURL:finalURL
+                                                                                 suggestedTitle:@"Extracted Audio"
+                                                                            deleteVideoOnDealloc:copied
+                                                                            stopSecurityOnDealloc:NO];
+        UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
+        nav.modalPresentationStyle = UIModalPresentationPageSheet;
+        [self presentViewController:nav animated:YES completion:nil];
+    }];
+}
+
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    [picker dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)picker:(PHPickerViewController *)picker didFinishPicking:(NSArray<PHPickerResult *> *)results API_AVAILABLE(ios(14.0)) {
@@ -399,6 +502,14 @@ typedef NS_ENUM(NSInteger, SMLibraryPickerMode) {
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    [self handlePickedDocumentURLs:urls];
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentAtURL:(NSURL *)url {
+    if (url) [self handlePickedDocumentURLs:@[url]];
+}
+
+- (void)handlePickedDocumentURLs:(NSArray<NSURL *> *)urls {
     if (self.pickerMode == SMLibraryPickerModeVideo) {
         NSURL *url = urls.firstObject;
         if (!url) return;

@@ -1,4 +1,4 @@
-TARGET := iphone:clang:16.5:16.0
+TARGET := iphone:clang:16.5:14.0
 ARCHS = arm64 arm64e
 
 include $(THEOS)/makefiles/common.mk
@@ -21,8 +21,8 @@ before-all:: $(WIDGET_SWIFT_OBJ)
 
 $(WIDGET_SWIFT_OBJ): SoniqMusicWidget.swift
 	@mkdir -p $(dir $@)
-	$(SWIFTC) -module-name SoniqMusicWidget -target arm64-apple-ios16.0 -sdk $(SDK_PATH) -resource-dir $(SWIFT_RES) -application-extension -parse-as-library -O -c $< -o .theos/SoniqMusicWidget.arm64.o
-	$(SWIFTC) -module-name SoniqMusicWidget -target arm64e-apple-ios16.0 -sdk $(SDK_PATH) -resource-dir $(SWIFT_RES) -application-extension -parse-as-library -O -c $< -o .theos/SoniqMusicWidget.arm64e.o
+	$(SWIFTC) -module-name SoniqMusicWidget -target arm64-apple-ios14.0 -sdk $(SDK_PATH) -resource-dir $(SWIFT_RES) -application-extension -parse-as-library -O -c $< -o .theos/SoniqMusicWidget.arm64.o
+	$(SWIFTC) -module-name SoniqMusicWidget -target arm64e-apple-ios14.0 -sdk $(SDK_PATH) -resource-dir $(SWIFT_RES) -application-extension -parse-as-library -O -c $< -o .theos/SoniqMusicWidget.arm64e.o
 	$(LIPO) -create .theos/SoniqMusicWidget.arm64.o .theos/SoniqMusicWidget.arm64e.o -output $@
 
 clean::
