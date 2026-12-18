@@ -1,0 +1,8 @@
+.theos/
+Widget/.theos/
+packages/
+Widget/packages/
+obj/
+*.deb
+*.o
+.DS_Store

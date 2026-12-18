@@ -1,0 +1,66 @@
+{
+  "minVersion": "0.1",
+  "class": "DepictionTabView",
+  "tintColor": "#FF2D55",
+  "headerImage": "",
+  "tabs": [
+    {
+      "tabname": "Details",
+      "class": "DepictionStackView",
+      "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "Soniq Music v1.0.0",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "An offline multi-format music player for **iOS 16+ (Rootful & Rootless, arm64 & arm64e)** built with classic iOS 18 UI, `miniaudio` + `stb_vorbis` + CoreAudio decoders, and `Accelerate` real-time FFT visualization.\n\n### Features\n- **Multi-Format Playback**: MP3, FLAC, WAV, OGG Vorbis, M4A, AAC, ALAC, AIFF, CAF.\n- **Samsung Music Style Dynamic Background Equalizer**: Orbiting multi-color ambient gradients synced to album artwork + 60fps FFT visualizers (`Bars` & `Glow Rings`, Bottom or Around Picture).\n- **Flexible Artwork Modes**: Round, Spinning Vinyl, Rounded Card with perimeter EQ, or No Picture.\n- **Audio Engine & DSP**: 10-band EQ with presets, Bass Boost, **Smart 150% Volume Booster** (loudness makeup with `tanh` soft limiter), and **Caffeine Mode**.\n- **Video-to-Audio Extractor & Trimmer**: Extract `.m4a` audio from Videos (Photos or Files), trim start/end, and attach a custom photo cover.\n- **Library Tools**: Favorite tracks, Rename Title/Artist, Custom Cover Photos anytime, Mini Player with Prev/Play-Pause/Next, Tap-to-Seek timeline, and Share Sheet support (**LocalSend**, Files, AirDrop).\n- **Home & Lock Screen Widgets**: Playback controls + one-tap Favorite track launchers."
+        },
+        {
+          "class": "DepictionSeparatorView"
+        },
+        {
+          "class": "DepictionTableTextView",
+          "title": "Version",
+          "text": "1.0.0"
+        },
+        {
+          "class": "DepictionTableTextView",
+          "title": "Compatibility",
+          "text": "iOS 16.0+ (Rootful & Rootless)"
+        },
+        {
+          "class": "DepictionTableTextView",
+          "title": "Architectures",
+          "text": "arm64, arm64e"
+        },
+        {
+          "class": "DepictionTableTextView",
+          "title": "Author",
+          "text": "zeroahmed"
+        },
+        {
+          "class": "DepictionTableButtonView",
+          "title": "Source Code on GitHub",
+          "action": "https://github.com/zero-ahmed/SoniqMusic"
+        }
+      ]
+    },
+    {
+      "tabname": "Changelog",
+      "class": "DepictionStackView",
+      "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "1.0.0",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- Initial public release for Rootful (`iphoneos-arm`) and Rootless (`iphoneos-arm64`) jailbreaks with Sileo & Zebra support."
+        }
+      ]
+    }
+  ]
+}

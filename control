@@ -1,0 +1,12 @@
+Package: com.zeroahmed.soniqmusic
+Name: Soniq Music
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: Offline multi-format music player (MP3, FLAC, WAV, OGG, M4A, ALAC) powered by miniaudio + Accelerate FFT, featuring Samsung Music dynamic ambient background equalizer, 10-band EQ + Smart 150% Volume Booster, Caffeine mode, video-to-audio extraction & trimming, Home/Lock Screen widgets, and classic iOS 18 UI (Rootful & Rootless).
+Maintainer: zeroahmed
+Author: zeroahmed
+Section: Multimedia
+Depends: firmware (>= 16.0), uikittools
+Icon: https://raw.githubusercontent.com/zero-ahmed/SoniqMusic/main/icon.png
+SileoDepiction: https://raw.githubusercontent.com/zero-ahmed/SoniqMusic/main/depiction.json
+Depiction: https://github.com/zero-ahmed/SoniqMusic

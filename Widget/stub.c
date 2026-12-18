@@ -1,0 +1,1 @@
+/* stub for theos C compilation when linking pure Swift object */
