@@ -27,3 +27,6 @@ make clean && make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless THEOS_PA
 make clean && make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME= THEOS_PACKAGE_ARCH=iphoneos-arm
 ```
 Or run `./build_releases.sh` to build both rootless and rootful `.deb` packages.
+
+## Support / Donations
+I'm not taking any donations for open-source stuff — I'm only available for hire. If you still want to donate, please donate to Gaza 🇵🇸
