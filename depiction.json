@@ -10,7 +10,7 @@
       "views": [
         {
           "class": "DepictionSubheaderView",
-          "title": "Soniq Music v1.1.0",
+          "title": "Soniq Music v1.1.1",
           "useBoldText": true
         },
         {
@@ -23,7 +23,7 @@
         {
           "class": "DepictionTableTextView",
           "title": "Version",
-          "text": "1.1.0"
+          "text": "1.1.1"
         },
         {
           "class": "DepictionTableTextView",
@@ -51,6 +51,15 @@
       "tabname": "Changelog",
       "class": "DepictionStackView",
       "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "1.1.1",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- **True Background Playback After Swiping from Recents**: Bundled lightweight `SoniqBgKeepAlive.dylib` (SpringBoard) that intercepts FrontBoard's App Switcher kill request while Soniq Music is actively playing, so audio keeps playing uninterrupted even after removing the app card from recents. Pausing lets iOS close it normally.\n- **Classic iOS 5 Skeuomorphic UI Upgrade**: Rich brushed-metal & glossy textures with embossed typography, a **gyroscope-reactive brushed-metal volume slider** whose metallic sheen shifts as you tilt the phone (`CoreMotion`), and **3D Cover Flow** (turn your phone sideways—or tap the Cover Flow button—to physically flip through 3D album art with floor reflections)."
+        },
         {
           "class": "DepictionSubheaderView",
           "title": "1.1.0",

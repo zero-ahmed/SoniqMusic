@@ -4,7 +4,26 @@
 #import "SMEqualizerViewController.h"
 #import "SMTrackActions.h"
 #import "SMCompat.h"
+#import "SMCoverFlowView.h"
+#import "SMMetallicVolumeSlider.h"
 #import <AVKit/AVKit.h>
+
+static UIColor *SMBrushedMetalPatternColor(CGFloat baseWhite) {
+    CGSize sz = CGSizeMake(96, 64);
+    UIGraphicsBeginImageContextWithOptions(sz, YES, 1.0);
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    CGContextSetFillColorWithColor(ctx, [UIColor colorWithWhite:baseWhite alpha:1.0].CGColor);
+    CGContextFillRect(ctx, CGRectMake(0, 0, sz.width, sz.height));
+    for (int y = 0; y < (int)sz.height; y++) {
+        CGFloat jitter = ((y * 37) % 11 - 5) * 0.008;
+        CGFloat alpha = 0.04 + fabs(jitter);
+        CGContextSetFillColorWithColor(ctx, [UIColor colorWithWhite:(jitter > 0 ? 1.0 : 0.0) alpha:alpha].CGColor);
+        CGContextFillRect(ctx, CGRectMake(0, y, sz.width, 1));
+    }
+    UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return img ? [UIColor colorWithPatternImage:img] : [UIColor colorWithWhite:baseWhite alpha:1.0];
+}
 
 typedef NS_ENUM(NSInteger, SMArtworkStyle) {
     SMArtworkStyleRound = 0,
@@ -24,7 +43,11 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
 @property (nonatomic, strong) UILabel *classicCounterLabel;
 @property (nonatomic, strong) UIView *classicTransportBar;
 @property (nonatomic, strong) CAGradientLayer *classicTransportGrad;
+@property (nonatomic, strong) UIView *classicTransportHighlight;
 @property (nonatomic, strong) UIImageView *reflectionImageView;
+@property (nonatomic, strong) SMMetallicVolumeSlider *metallicVolumeSlider;
+@property (nonatomic, strong) SMCoverFlowView *coverFlowView;
+@property (nonatomic, strong) UIButton *coverFlowBtn;
 
 @property (nonatomic, strong) UIButton *dismissBtn;
 @property (nonatomic, strong) UILabel *formatPill;
@@ -87,18 +110,23 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     }
     CGFloat topY = MAX(20.0, safeTop) + 8.0;
 
-    // Classic iPhone 4 glossy header bar (hidden in Modern UI)
+    // Classic iPhone 4 / iOS 5 glossy brushed-metal header bar (hidden in Modern UI)
     _classicHeaderBar = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, topY + 46.0)];
     _classicHeaderBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _classicHeaderBar.backgroundColor = SMBrushedMetalPatternColor(0.20);
     _classicHeaderGrad = [CAGradientLayer layer];
     _classicHeaderGrad.colors = @[
-        (id)[UIColor colorWithWhite:0.32 alpha:0.96].CGColor,
-        (id)[UIColor colorWithWhite:0.16 alpha:0.96].CGColor,
-        (id)[UIColor colorWithWhite:0.06 alpha:0.98].CGColor
+        (id)[UIColor colorWithWhite:0.42 alpha:0.65].CGColor,
+        (id)[UIColor colorWithWhite:0.18 alpha:0.55].CGColor,
+        (id)[UIColor colorWithWhite:0.04 alpha:0.82].CGColor
     ];
     _classicHeaderGrad.locations = @[@0.0, @0.49, @0.50];
     _classicHeaderGrad.frame = _classicHeaderBar.bounds;
     [_classicHeaderBar.layer addSublayer:_classicHeaderGrad];
+    UIView *hdrLine = [[UIView alloc] initWithFrame:CGRectMake(0, _classicHeaderBar.bounds.size.height - 1.0, W, 1.0)];
+    hdrLine.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.85];
+    hdrLine.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
+    [_classicHeaderBar addSubview:hdrLine];
     _classicHeaderBar.hidden = YES;
     [self.view addSubview:_classicHeaderBar];
 
@@ -272,18 +300,23 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     _remainingLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.7];
     [self.view addSubview:_remainingLabel];
 
-    // Classic iPhone 4 glossy transport dock background (hidden in Modern UI)
+    // Classic iOS 5 brushed-metal glossy transport dock background (hidden in Modern UI)
     CGFloat ctrlY = scrubY + 58.0;
     _classicTransportBar = [[UIView alloc] initWithFrame:CGRectMake(0, ctrlY - 12, W, H - (ctrlY - 12))];
+    _classicTransportBar.backgroundColor = SMBrushedMetalPatternColor(0.16);
     _classicTransportGrad = [CAGradientLayer layer];
     _classicTransportGrad.colors = @[
-        (id)[UIColor colorWithWhite:0.22 alpha:0.96].CGColor,
-        (id)[UIColor colorWithWhite:0.08 alpha:0.98].CGColor,
-        (id)[UIColor colorWithWhite:0.02 alpha:1.0].CGColor
+        (id)[UIColor colorWithWhite:0.32 alpha:0.62].CGColor,
+        (id)[UIColor colorWithWhite:0.10 alpha:0.78].CGColor,
+        (id)[UIColor colorWithWhite:0.02 alpha:0.92].CGColor
     ];
     _classicTransportGrad.locations = @[@0.0, @0.35, @1.0];
     _classicTransportGrad.frame = _classicTransportBar.bounds;
     [_classicTransportBar.layer addSublayer:_classicTransportGrad];
+    _classicTransportHighlight = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, 1.0)];
+    _classicTransportHighlight.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.28];
+    _classicTransportHighlight.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [_classicTransportBar addSubview:_classicTransportHighlight];
     _classicTransportBar.hidden = YES;
     [self.view addSubview:_classicTransportBar];
 
@@ -324,6 +357,30 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
         [_routePickerHost addSubview:overlayRpv];
     }
 
+    // Tilt-reactive brushed-metal volume slider (Classic iOS 5 UI mode)
+    _metallicVolumeSlider = [[SMMetallicVolumeSlider alloc] initWithFrame:CGRectMake(28, ctrlY + 118, W - 56, 30)];
+    _metallicVolumeSlider.hidden = YES;
+    [self.view addSubview:_metallicVolumeSlider];
+
+    // Manual Cover Flow button (Classic iOS 5 UI mode)
+    _coverFlowBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    _coverFlowBtn.frame = CGRectMake(54, topY + 6, 34, 24);
+    _coverFlowBtn.tintColor = [UIColor colorWithWhite:0.92 alpha:1.0];
+    SMSetButtonSymbolOrText(_coverFlowBtn, @"rectangle.stack.fill", 15, UIFontWeightSemibold, @"3D");
+    [_coverFlowBtn addTarget:self action:@selector(showCoverFlow) forControlEvents:UIControlEventTouchUpInside];
+    _coverFlowBtn.hidden = YES;
+    [self.view addSubview:_coverFlowBtn];
+
+    // 3D Cover Flow overlay (triggered automatically on landscape rotation in Classic iOS 5 UI)
+    _coverFlowView = [[SMCoverFlowView alloc] initWithFrame:self.view.bounds];
+    _coverFlowView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _coverFlowView.hidden = YES;
+    __weak typeof(self) cfWeak = self;
+    _coverFlowView.onDismiss = ^{
+        [cfWeak hideCoverFlow];
+    };
+    [self.view addSubview:_coverFlowView];
+
     // Swipe down anywhere to dismiss fullscreen player
     UISwipeGestureRecognizer *swipeDown = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(dismissTapped)];
     swipeDown.direction = UISwipeGestureRecognizerDirectionDown;
@@ -355,13 +412,49 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     [super viewDidAppear:animated];
     // Critical fix: start spinning disc after the layer is actually mounted in the window hierarchy
     [self updateVinylSpinAnimation];
+    if ([SMAudioEngine sharedEngine].classicUIEnabled) {
+        [self.metallicVolumeSlider startMotionUpdates];
+    }
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     self.visualizerView.active = NO;
+    [self.metallicVolumeSlider stopMotionUpdates];
     [self.uiTimer invalidate];
     self.uiTimer = nil;
+}
+
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
+    [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+    BOOL toLandscape = (size.width > size.height);
+    [coordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> ctx) {
+        if ([SMAudioEngine sharedEngine].classicUIEnabled) {
+            if (toLandscape) {
+                [self showCoverFlow];
+            } else {
+                [self hideCoverFlow];
+            }
+        }
+    } completion:nil];
+}
+
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+    return [SMAudioEngine sharedEngine].classicUIEnabled
+        ? (UIInterfaceOrientationMaskPortrait | UIInterfaceOrientationMaskLandscape)
+        : UIInterfaceOrientationMaskPortrait;
+}
+
+- (void)showCoverFlow {
+    SMAudioEngine *eng = [SMAudioEngine sharedEngine];
+    self.coverFlowView.frame = self.view.bounds;
+    [self.coverFlowView reloadTracks:eng.library selectedIndex:MAX(0, eng.currentIndex)];
+    self.coverFlowView.hidden = NO;
+    [self.view bringSubviewToFront:self.coverFlowView];
+}
+
+- (void)hideCoverFlow {
+    self.coverFlowView.hidden = YES;
 }
 
 - (void)dealloc {
@@ -401,6 +494,21 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     BOOL classic = [SMAudioEngine sharedEngine].classicUIEnabled;
     self.classicHeaderBar.hidden = !classic;
     self.classicTransportBar.hidden = !classic;
+    self.metallicVolumeSlider.hidden = !classic;
+    self.coverFlowBtn.hidden = !classic;
+    self.formatPill.hidden = classic;
+    if (classic) {
+        [self.metallicVolumeSlider startMotionUpdates];
+        self.titleLabel.shadowColor = [UIColor blackColor];
+        self.titleLabel.shadowOffset = CGSizeMake(0, -1);
+        self.artistLabel.shadowColor = [UIColor blackColor];
+        self.artistLabel.shadowOffset = CGSizeMake(0, -1);
+    } else {
+        [self.metallicVolumeSlider stopMotionUpdates];
+        [self hideCoverFlow];
+        self.titleLabel.shadowColor = nil;
+        self.artistLabel.shadowColor = nil;
+    }
     self.reflectionImageView.hidden = (!classic || self.artworkStyle == SMArtworkStyleNone || self.artworkStyle == SMArtworkStyleSpinningVinyl);
     self.visualizerView.hidden = classic;
     self.visualizerView.active = !classic;
