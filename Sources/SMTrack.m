@@ -111,6 +111,10 @@
 
     NSArray *favs = [ud arrayForKey:@"SoniqMusicFavoritePaths"];
     track.isFavorite = [favs containsObject:stdPath];
+
+    NSDictionary *counts = [ud dictionaryForKey:@"SoniqMusicListenCounts"];
+    NSNumber *c = counts[stdPath];
+    track.listenCount = [c isKindOfClass:[NSNumber class]] ? c.integerValue : 0;
 }
 
 @end

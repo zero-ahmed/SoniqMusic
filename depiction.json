@@ -10,7 +10,7 @@
       "views": [
         {
           "class": "DepictionSubheaderView",
-          "title": "Soniq Music v1.0.1",
+          "title": "Soniq Music v1.1.0",
           "useBoldText": true
         },
         {
@@ -23,7 +23,7 @@
         {
           "class": "DepictionTableTextView",
           "title": "Version",
-          "text": "1.0.1"
+          "text": "1.1.0"
         },
         {
           "class": "DepictionTableTextView",
@@ -51,6 +51,15 @@
       "tabname": "Changelog",
       "class": "DepictionStackView",
       "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "1.1.0",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- **Albums**: New `Songs | Albums` switcher, create/delete/browse albums, and **Add to Album** action.\n- **Delete, Swipe & Multi-Select**: Classic iOS 3-option swipe-left (**Share**, **Album**, **Delete**) + hold-to-select toolbar (**All**, **Share**, **Album**, **Delete**, **Done**).\n- **Share All / Selected / Single**: Native Share Sheet supporting **AirDrop, LocalSend, WhatsApp, Telegram, Files**, and all 3rd-party apps.\n- **Listen Counts**: Tracks plays after 30s active listening (or re-listening by seeking 60s+ back after listening 60s+).\n- **Audio Output Switcher & Internal Speaker Block**: Live `AVRoutePickerView` switcher + auto-pause if headphones/Bluetooth disconnect.\n- **Classic iPhone 4 UI Mode**: Switch anytime between Modern iOS 18 UI and Classic iPhone 4 skeuomorphic UI with full feature parity.\n- **Fixes**: Spinning vinyl disc starts immediately on open, fullscreen Now Playing player with dismiss button & swipe-down, aspect-fill album covers (no stretching)."
+        },
         {
           "class": "DepictionSubheaderView",
           "title": "1.0.1",

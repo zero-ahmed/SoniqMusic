@@ -4,6 +4,8 @@
 extern NSString *const SMAudioEngineDidChangeTrackNotification;
 extern NSString *const SMAudioEngineDidChangePlaybackStateNotification;
 extern NSString *const SMAudioEngineDidUpdateLibraryNotification;
+extern NSString *const SMAudioEngineDidBlockSpeakerNotification;
+extern NSString *const SMAudioEngineDidChangeUIModeNotification;
 
 typedef NS_ENUM(NSInteger, SMRepeatMode) {
     SMRepeatModeOff = 0,
@@ -35,6 +37,8 @@ typedef NS_ENUM(NSInteger, SMEQPreset) {
 @property (nonatomic, assign) float bassBoost;
 @property (nonatomic, assign) BOOL volumeBoosterEnabled;
 @property (nonatomic, assign) BOOL caffeineEnabled;
+@property (nonatomic, assign) BOOL blockInternalSpeaker;
+@property (nonatomic, assign) BOOL classicUIEnabled;
 
 + (instancetype)sharedEngine;
 + (NSArray<NSString *> *)presetNames;
@@ -57,6 +61,19 @@ typedef NS_ENUM(NSInteger, SMEQPreset) {
 - (NSArray<SMTrack *> *)favoriteTracks;
 - (BOOL)renameTrack:(SMTrack *)track toTitle:(NSString *)newTitle artist:(NSString *)newArtist;
 - (void)setCoverImage:(UIImage *)image forTrack:(SMTrack *)track;
+- (BOOL)deleteTracks:(NSArray<SMTrack *> *)tracks;
+- (BOOL)isOutputtingToInternalSpeaker;
+- (NSString *)currentOutputRouteName;
+
+// Albums
+- (NSArray<NSString *> *)albumNames;
+- (BOOL)createAlbumNamed:(NSString *)name;
+- (void)deleteAlbumNamed:(NSString *)name;
+- (void)addTrack:(SMTrack *)track toAlbum:(NSString *)albumName;
+- (void)removeTrack:(SMTrack *)track fromAlbum:(NSString *)albumName;
+- (NSArray<SMTrack *> *)tracksInAlbum:(NSString *)albumName;
+- (UIImage *)coverImageForAlbum:(NSString *)albumName;
+
 - (void)syncWidgetState;
 
 - (float)gainForBand:(NSInteger)band;

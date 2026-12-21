@@ -83,14 +83,87 @@
 }
 
 + (void)shareTrack:(SMTrack *)track fromViewController:(UIViewController *)vc sourceView:(UIView *)sourceView {
-    if (!track.fileURL || !vc) return;
-    UIActivityViewController *avc = [[UIActivityViewController alloc] initWithActivityItems:@[track.fileURL]
+    if (!track) return;
+    [self shareTracks:@[track] fromViewController:vc sourceView:sourceView];
+}
+
++ (void)shareTracks:(NSArray<SMTrack *> *)tracks fromViewController:(UIViewController *)vc sourceView:(UIView *)sourceView {
+    if (!tracks.count || !vc) return;
+    NSMutableArray<NSURL *> *items = [NSMutableArray array];
+    for (SMTrack *t in tracks) {
+        if (t.fileURL) [items addObject:t.fileURL];
+    }
+    if (!items.count) return;
+    UIActivityViewController *avc = [[UIActivityViewController alloc] initWithActivityItems:items
                                                                       applicationActivities:nil];
     if (avc.popoverPresentationController) {
         avc.popoverPresentationController.sourceView = sourceView ?: vc.view;
         avc.popoverPresentationController.sourceRect = sourceView ? sourceView.bounds : CGRectMake(vc.view.bounds.size.width / 2.0, vc.view.bounds.size.height / 2.0, 1, 1);
     }
     [vc presentViewController:avc animated:YES completion:nil];
+}
+
++ (void)promptAddTracks:(NSArray<SMTrack *> *)tracks toAlbumFromViewController:(UIViewController *)vc sourceView:(UIView *)sourceView {
+    if (!tracks.count || !vc) return;
+    SMAudioEngine *eng = [SMAudioEngine sharedEngine];
+    NSArray<NSString *> *albums = [eng albumNames];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Add to Album"
+                                                                message:(tracks.count == 1 ? tracks.firstObject.title : [NSString stringWithFormat:@"%lu selected songs", (unsigned long)tracks.count])
+                                                         preferredStyle:UIAlertControllerStyleActionSheet];
+    [ac addAction:[UIAlertAction actionWithTitle:@"+ New Album..." style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        UIAlertController *prompt = [UIAlertController alertControllerWithTitle:@"New Album"
+                                                                        message:@"Enter album name"
+                                                                 preferredStyle:UIAlertControllerStyleAlert];
+        [prompt addTextFieldWithConfigurationHandler:^(UITextField *tf) {
+            tf.placeholder = @"Album Name";
+            tf.clearButtonMode = UITextFieldViewModeWhileEditing;
+        }];
+        [prompt addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+        [prompt addAction:[UIAlertAction actionWithTitle:@"Create & Add" style:UIAlertActionStyleDefault handler:^(UIAlertAction *ca) {
+            NSString *name = prompt.textFields.firstObject.text;
+            if ([eng createAlbumNamed:name]) {
+                NSString *clean = [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                for (SMTrack *t in tracks) {
+                    [eng addTrack:t toAlbum:clean];
+                }
+            }
+        }]];
+        [vc presentViewController:prompt animated:YES completion:nil];
+    }]];
+    for (NSString *albumName in albums) {
+        [ac addAction:[UIAlertAction actionWithTitle:albumName style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            for (SMTrack *t in tracks) {
+                [eng addTrack:t toAlbum:albumName];
+            }
+        }]];
+    }
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    if (ac.popoverPresentationController) {
+        ac.popoverPresentationController.sourceView = sourceView ?: vc.view;
+        ac.popoverPresentationController.sourceRect = sourceView ? sourceView.bounds : CGRectMake(vc.view.bounds.size.width / 2.0, vc.view.bounds.size.height / 2.0, 1, 1);
+    }
+    [vc presentViewController:ac animated:YES completion:nil];
+}
+
++ (void)promptDeleteTracks:(NSArray<SMTrack *> *)tracks fromViewController:(UIViewController *)vc completion:(void (^)(BOOL deleted))completion {
+    if (!tracks.count || !vc) {
+        if (completion) completion(NO);
+        return;
+    }
+    NSString *title = (tracks.count == 1)
+        ? [NSString stringWithFormat:@"Delete \"%@\"?", tracks.firstObject.title ?: @"Track"]
+        : [NSString stringWithFormat:@"Delete %lu Songs?", (unsigned long)tracks.count];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:title
+                                                                message:@"This permanently removes the file from your Soniq Music library."
+                                                         preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) {
+        if (completion) completion(NO);
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
+        BOOL ok = [[SMAudioEngine sharedEngine] deleteTracks:tracks];
+        if (completion) completion(ok);
+    }]];
+    [vc presentViewController:ac animated:YES completion:nil];
 }
 
 + (void)presentActionSheetForTrack:(SMTrack *)track
@@ -116,8 +189,14 @@
     [ac addAction:[UIAlertAction actionWithTitle:@"Reset Cover" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
         [[SMAudioEngine sharedEngine] setCoverImage:nil forTrack:track];
     }]];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Share (LocalSend, Files...)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+    [ac addAction:[UIAlertAction actionWithTitle:@"Add to Album..." style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [SMTrackActions promptAddTracks:@[track] toAlbumFromViewController:vc sourceView:sourceView];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Share (AirDrop, LocalSend, Apps...)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         [SMTrackActions shareTrack:track fromViewController:vc sourceView:sourceView];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Delete Song" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
+        [SMTrackActions promptDeleteTracks:@[track] fromViewController:vc completion:nil];
     }]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     if (ac.popoverPresentationController) {
@@ -171,14 +250,29 @@
                                       options:0
                                      children:@[coverPhotos, coverFiles, coverReset]];
 
-    UIAction *shareAction = [UIAction actionWithTitle:@"Share (LocalSend, Files...)"
+    UIAction *albumAction = [UIAction actionWithTitle:@"Add to Album..."
+                                                image:[UIImage systemImageNamed:@"text.badge.plus"]
+                                           identifier:nil
+                                              handler:^(__kindof UIAction *a) {
+        [SMTrackActions promptAddTracks:@[track] toAlbumFromViewController:vc sourceView:sourceView];
+    }];
+
+    UIAction *shareAction = [UIAction actionWithTitle:@"Share (AirDrop, LocalSend, Apps...)"
                                                 image:[UIImage systemImageNamed:@"square.and.arrow.up"]
                                            identifier:nil
                                               handler:^(__kindof UIAction *a) {
         [SMTrackActions shareTrack:track fromViewController:vc sourceView:sourceView];
     }];
 
-    return [UIMenu menuWithTitle:track.title ?: @"" children:@[favAction, renameAction, coverMenu, shareAction]];
+    UIAction *deleteAction = [UIAction actionWithTitle:@"Delete Song"
+                                                 image:[UIImage systemImageNamed:@"trash"]
+                                            identifier:nil
+                                               handler:^(__kindof UIAction *a) {
+        [SMTrackActions promptDeleteTracks:@[track] fromViewController:vc completion:nil];
+    }];
+    deleteAction.attributes = UIMenuElementAttributesDestructive;
+
+    return [UIMenu menuWithTitle:track.title ?: @"" children:@[favAction, renameAction, coverMenu, albumAction, shareAction, deleteAction]];
 }
 
 #pragma mark - PHPickerViewControllerDelegate

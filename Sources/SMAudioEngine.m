@@ -12,6 +12,8 @@
 NSString *const SMAudioEngineDidChangeTrackNotification = @"SMAudioEngineDidChangeTrackNotification";
 NSString *const SMAudioEngineDidChangePlaybackStateNotification = @"SMAudioEngineDidChangePlaybackStateNotification";
 NSString *const SMAudioEngineDidUpdateLibraryNotification = @"SMAudioEngineDidUpdateLibraryNotification";
+NSString *const SMAudioEngineDidBlockSpeakerNotification = @"SMAudioEngineDidBlockSpeakerNotification";
+NSString *const SMAudioEngineDidChangeUIModeNotification = @"SMAudioEngineDidChangeUIModeNotification";
 
 static NSString *const kSMBookmarkKey = @"SoniqMusicImportedBookmarks";
 static NSString *const kSMEQEnabledKey = @"SoniqMusicEQEnabled";
@@ -20,8 +22,12 @@ static NSString *const kSMEQBandsKey = @"SoniqMusicEQBands";
 static NSString *const kSMBassBoostKey = @"SoniqMusicBassBoost";
 static NSString *const kSMVolumeBoosterKey = @"SoniqMusicVolumeBooster";
 static NSString *const kSMCaffeineKey = @"SoniqMusicCaffeine";
+static NSString *const kSMBlockSpeakerKey = @"SoniqMusicBlockInternalSpeaker";
+static NSString *const kSMClassicUIKey = @"SoniqMusicClassicUI";
 static NSString *const kSMFavoritesKey = @"SoniqMusicFavoritePaths";
 static NSString *const kSMTrackOverridesKey = @"SoniqMusicTrackOverrides";
+static NSString *const kSMListenCountsKey = @"SoniqMusicListenCounts";
+static NSString *const kSMAlbumsKey = @"SoniqMusicAlbums";
 
 @interface SMAudioEngine ()
 @property (nonatomic, strong) NSMutableArray<SMTrack *> *library;
@@ -32,6 +38,9 @@ static NSString *const kSMTrackOverridesKey = @"SoniqMusicTrackOverrides";
 @property (nonatomic, strong) NSTimer *finishPollTimer;
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *bandGains;
 @property (nonatomic, copy) NSString *pendingPlayPath;
+@property (nonatomic, assign) NSTimeInterval sessionListenedSeconds;
+@property (nonatomic, assign) BOOL sessionCountedListen;
+@property (nonatomic, assign) NSTimeInterval lastPolledPosition;
 @end
 
 @implementation SMAudioEngine
@@ -77,13 +86,49 @@ static NSString *const kSMTrackOverridesKey = @"SoniqMusicTrackOverrides";
 
 - (void)setupAudioSession {
     AVAudioSession *session = [AVAudioSession sharedInstance];
-    [session setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeDefault options:0 error:nil];
+    AVAudioSessionCategoryOptions opts = AVAudioSessionCategoryOptionAllowBluetooth | AVAudioSessionCategoryOptionAllowAirPlay;
+    if (@available(iOS 10.0, *)) {
+        opts |= AVAudioSessionCategoryOptionAllowBluetoothA2DP;
+    }
+    [session setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeDefault options:opts error:nil];
     [session setActive:YES error:nil];
 
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(handleInterruption:)
                                                  name:AVAudioSessionInterruptionNotification
                                                object:session];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(handleRouteChange:)
+                                                 name:AVAudioSessionRouteChangeNotification
+                                               object:session];
+}
+
+- (void)handleRouteChange:(NSNotification *)note {
+    if (!self.blockInternalSpeaker || !self.isPlaying) return;
+    if ([self isOutputtingToInternalSpeaker]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self pause];
+            [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidBlockSpeakerNotification object:self];
+        });
+    }
+}
+
+- (BOOL)isOutputtingToInternalSpeaker {
+    AVAudioSessionRouteDescription *route = [AVAudioSession sharedInstance].currentRoute;
+    if (route.outputs.count == 0) return YES;
+    for (AVAudioSessionPortDescription *out in route.outputs) {
+        if ([out.portType isEqualToString:AVAudioSessionPortBuiltInSpeaker] ||
+            [out.portType isEqualToString:AVAudioSessionPortBuiltInReceiver]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+- (NSString *)currentOutputRouteName {
+    AVAudioSessionRouteDescription *route = [AVAudioSession sharedInstance].currentRoute;
+    AVAudioSessionPortDescription *first = route.outputs.firstObject;
+    return first.portName.length ? first.portName : @"Speaker";
 }
 
 - (void)handleInterruption:(NSNotification *)note {
@@ -128,14 +173,45 @@ static NSString *const kSMTrackOverridesKey = @"SoniqMusicTrackOverrides";
 }
 
 - (void)pollPlaybackStatus {
-    if (self.isPlaying && sm_audio_did_finish()) {
+    if (!self.isPlaying) return;
+    if (sm_audio_did_finish()) {
         if (self.repeatMode == SMRepeatModeOne) {
+            self.sessionListenedSeconds = 0;
+            self.sessionCountedListen = NO;
+            self.lastPolledPosition = 0;
             [self seekToTime:0];
             [self play];
         } else {
             [self nextTrack];
         }
+        return;
     }
+
+    NSTimeInterval pos = [self currentTime];
+    // Accumulate active listening seconds (ignore large jumps/seeks)
+    double delta = pos - self.lastPolledPosition;
+    if (delta > 0.0 && delta < 1.5) {
+        self.sessionListenedSeconds += delta;
+    }
+    self.lastPolledPosition = pos;
+
+    if (!self.sessionCountedListen && self.sessionListenedSeconds >= 30.0 && self.currentTrack) {
+        self.sessionCountedListen = YES;
+        [self incrementListenCountForTrack:self.currentTrack];
+    }
+}
+
+- (void)incrementListenCountForTrack:(SMTrack *)track {
+    if (!track.fileURL.path.length) return;
+    NSString *std = track.fileURL.path.stringByStandardizingPath;
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    NSMutableDictionary *counts = [[ud dictionaryForKey:kSMListenCountsKey] mutableCopy] ?: [NSMutableDictionary dictionary];
+    NSInteger next = [counts[std] integerValue] + 1;
+    counts[std] = @(next);
+    track.listenCount = next;
+    [ud setObject:counts forKey:kSMListenCountsKey];
+    [ud synchronize];
+    [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidUpdateLibraryNotification object:self];
 }
 
 #pragma mark - Offline Library Scanning
@@ -261,6 +337,9 @@ static NSString *const kSMTrackOverridesKey = @"SoniqMusicTrackOverrides";
     self.activeDuration = (dur > 0) ? dur : track.duration;
     self.currentIndex = index;
     self.currentTrack = track;
+    self.sessionListenedSeconds = 0.0;
+    self.sessionCountedListen = NO;
+    self.lastPolledPosition = 0.0;
 
     [self play];
     [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidChangeTrackNotification object:self];
@@ -299,9 +378,16 @@ static NSString *const kSMTrackOverridesKey = @"SoniqMusicTrackOverrides";
 
 - (void)play {
     if (!self.currentTrack) return;
+    if (self.blockInternalSpeaker && [self isOutputtingToInternalSpeaker]) {
+        self.isPlaying = NO;
+        [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidBlockSpeakerNotification object:self];
+        [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidChangePlaybackStateNotification object:self];
+        return;
+    }
     [[AVAudioSession sharedInstance] setActive:YES error:nil];
     sm_audio_play();
     self.isPlaying = YES;
+    self.lastPolledPosition = [self currentTime];
     [self updateNowPlayingInfo];
     [self syncWidgetState];
     [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidChangePlaybackStateNotification object:self];
@@ -350,7 +436,14 @@ static NSString *const kSMTrackOverridesKey = @"SoniqMusicTrackOverrides";
 }
 
 - (void)seekToTime:(NSTimeInterval)seconds {
+    NSTimeInterval prev = [self currentTime];
+    // Re-listen rule: after listening >= 60s, seeking back >= 60s counts as a new listen session
+    if (self.sessionListenedSeconds >= 60.0 && (prev - seconds) >= 60.0) {
+        self.sessionListenedSeconds = 0.0;
+        self.sessionCountedListen = NO;
+    }
     sm_audio_seek(seconds);
+    self.lastPolledPosition = seconds;
     [self updateNowPlayingInfo];
 }
 
@@ -389,7 +482,9 @@ static NSString *const kSMTrackOverridesKey = @"SoniqMusicTrackOverrides";
         kSMEQPresetKey: @(SMEQPresetNormal),
         kSMBassBoostKey: @0.0f,
         kSMVolumeBoosterKey: @NO,
-        kSMCaffeineKey: @NO
+        kSMCaffeineKey: @NO,
+        kSMBlockSpeakerKey: @NO,
+        kSMClassicUIKey: @NO
     }];
     _eqEnabled = [ud boolForKey:kSMEQEnabledKey];
     sm_audio_set_eq_enabled(_eqEnabled);
@@ -402,6 +497,9 @@ static NSString *const kSMTrackOverridesKey = @"SoniqMusicTrackOverrides";
 
     _caffeineEnabled = [ud boolForKey:kSMCaffeineKey];
     [UIApplication sharedApplication].idleTimerDisabled = _caffeineEnabled;
+
+    _blockInternalSpeaker = [ud boolForKey:kSMBlockSpeakerKey];
+    _classicUIEnabled = [ud boolForKey:kSMClassicUIKey];
 
     NSArray *savedBands = [ud arrayForKey:kSMEQBandsKey];
     if (savedBands.count == SM_EQ_BANDS) {
@@ -438,6 +536,21 @@ static NSString *const kSMTrackOverridesKey = @"SoniqMusicTrackOverrides";
     _caffeineEnabled = caffeineEnabled;
     [UIApplication sharedApplication].idleTimerDisabled = caffeineEnabled;
     [[NSUserDefaults standardUserDefaults] setBool:caffeineEnabled forKey:kSMCaffeineKey];
+}
+
+- (void)setBlockInternalSpeaker:(BOOL)blockInternalSpeaker {
+    _blockInternalSpeaker = blockInternalSpeaker;
+    [[NSUserDefaults standardUserDefaults] setBool:blockInternalSpeaker forKey:kSMBlockSpeakerKey];
+    if (blockInternalSpeaker && self.isPlaying && [self isOutputtingToInternalSpeaker]) {
+        [self pause];
+        [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidBlockSpeakerNotification object:self];
+    }
+}
+
+- (void)setClassicUIEnabled:(BOOL)classicUIEnabled {
+    _classicUIEnabled = classicUIEnabled;
+    [[NSUserDefaults standardUserDefaults] setBool:classicUIEnabled forKey:kSMClassicUIKey];
+    [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidChangeUIModeNotification object:self];
 }
 
 - (float)gainForBand:(NSInteger)band {
@@ -622,6 +735,148 @@ static NSString *const kSMTrackOverridesKey = @"SoniqMusicTrackOverrides";
         [self syncWidgetState];
         [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidUpdateLibraryNotification object:self];
     }];
+}
+
+- (BOOL)deleteTracks:(NSArray<SMTrack *> *)tracks {
+    if (!tracks.count) return NO;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    NSMutableArray *favs = [[ud arrayForKey:kSMFavoritesKey] mutableCopy] ?: [NSMutableArray array];
+    NSMutableDictionary *overrides = [[ud dictionaryForKey:kSMTrackOverridesKey] mutableCopy] ?: [NSMutableDictionary dictionary];
+    NSMutableDictionary *counts = [[ud dictionaryForKey:kSMListenCountsKey] mutableCopy] ?: [NSMutableDictionary dictionary];
+    NSMutableDictionary *albums = [[ud dictionaryForKey:kSMAlbumsKey] mutableCopy] ?: [NSMutableDictionary dictionary];
+
+    BOOL deletedCurrent = NO;
+    for (SMTrack *track in tracks) {
+        if (!track.fileURL.path.length) continue;
+        NSString *std = track.fileURL.path.stringByStandardizingPath;
+        if (self.currentTrack && [self.currentTrack.fileURL.path.stringByStandardizingPath isEqualToString:std]) {
+            deletedCurrent = YES;
+        }
+        [fm removeItemAtURL:track.fileURL error:nil];
+        NSURL *sidecar = [SMTrack sidecarCoverURLForAudioURL:track.fileURL];
+        if (sidecar) [fm removeItemAtURL:sidecar error:nil];
+        [favs removeObject:std];
+        [overrides removeObjectForKey:std];
+        [counts removeObjectForKey:std];
+        for (NSString *albumName in [albums.allKeys copy]) {
+            NSMutableArray *list = [albums[albumName] mutableCopy];
+            if ([list containsObject:std]) {
+                [list removeObject:std];
+                albums[albumName] = list;
+            }
+        }
+        [self.library removeObject:track];
+    }
+
+    [ud setObject:favs forKey:kSMFavoritesKey];
+    [ud setObject:overrides forKey:kSMTrackOverridesKey];
+    [ud setObject:counts forKey:kSMListenCountsKey];
+    [ud setObject:albums forKey:kSMAlbumsKey];
+    [ud synchronize];
+
+    if (deletedCurrent) {
+        [self pause];
+        self.currentTrack = nil;
+        self.currentIndex = -1;
+        if (self.library.count > 0) {
+            [self playTrackAtIndex:0];
+        } else {
+            [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidChangeTrackNotification object:self];
+        }
+    } else if (self.currentTrack) {
+        self.currentIndex = [self.library indexOfObject:self.currentTrack];
+    }
+
+    [self syncWidgetState];
+    [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidUpdateLibraryNotification object:self];
+    return YES;
+}
+
+#pragma mark - Albums
+
+- (NSArray<NSString *> *)albumNames {
+    NSDictionary *albums = [[NSUserDefaults standardUserDefaults] dictionaryForKey:kSMAlbumsKey];
+    if (!albums.count) return @[];
+    return [albums.allKeys sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
+}
+
+- (BOOL)createAlbumNamed:(NSString *)name {
+    NSString *clean = [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (!clean.length) return NO;
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    NSMutableDictionary *albums = [[ud dictionaryForKey:kSMAlbumsKey] mutableCopy] ?: [NSMutableDictionary dictionary];
+    if (!albums[clean]) {
+        albums[clean] = @[];
+        [ud setObject:albums forKey:kSMAlbumsKey];
+        [ud synchronize];
+        [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidUpdateLibraryNotification object:self];
+    }
+    return YES;
+}
+
+- (void)deleteAlbumNamed:(NSString *)name {
+    if (!name.length) return;
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    NSMutableDictionary *albums = [[ud dictionaryForKey:kSMAlbumsKey] mutableCopy];
+    if (albums[name]) {
+        [albums removeObjectForKey:name];
+        [ud setObject:albums forKey:kSMAlbumsKey];
+        [ud synchronize];
+        [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidUpdateLibraryNotification object:self];
+    }
+}
+
+- (void)addTrack:(SMTrack *)track toAlbum:(NSString *)albumName {
+    if (!track.fileURL.path.length || !albumName.length) return;
+    NSString *std = track.fileURL.path.stringByStandardizingPath;
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    NSMutableDictionary *albums = [[ud dictionaryForKey:kSMAlbumsKey] mutableCopy] ?: [NSMutableDictionary dictionary];
+    NSMutableArray *list = [albums[albumName] mutableCopy] ?: [NSMutableArray array];
+    if (![list containsObject:std]) {
+        [list addObject:std];
+        albums[albumName] = list;
+        [ud setObject:albums forKey:kSMAlbumsKey];
+        [ud synchronize];
+        [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidUpdateLibraryNotification object:self];
+    }
+}
+
+- (void)removeTrack:(SMTrack *)track fromAlbum:(NSString *)albumName {
+    if (!track.fileURL.path.length || !albumName.length) return;
+    NSString *std = track.fileURL.path.stringByStandardizingPath;
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    NSMutableDictionary *albums = [[ud dictionaryForKey:kSMAlbumsKey] mutableCopy];
+    NSMutableArray *list = [albums[albumName] mutableCopy];
+    if (list && [list containsObject:std]) {
+        [list removeObject:std];
+        albums[albumName] = list;
+        [ud setObject:albums forKey:kSMAlbumsKey];
+        [ud synchronize];
+        [[NSNotificationCenter defaultCenter] postNotificationName:SMAudioEngineDidUpdateLibraryNotification object:self];
+    }
+}
+
+- (NSArray<SMTrack *> *)tracksInAlbum:(NSString *)albumName {
+    if (!albumName.length) return @[];
+    NSDictionary *albums = [[NSUserDefaults standardUserDefaults] dictionaryForKey:kSMAlbumsKey];
+    NSArray<NSString *> *paths = albums[albumName];
+    if (!paths.count) return @[];
+    NSSet *pathSet = [NSSet setWithArray:paths];
+    NSMutableArray<SMTrack *> *res = [NSMutableArray array];
+    for (SMTrack *t in self.library) {
+        if ([pathSet containsObject:t.fileURL.path.stringByStandardizingPath]) {
+            [res addObject:t];
+        }
+    }
+    return res;
+}
+
+- (UIImage *)coverImageForAlbum:(NSString *)albumName {
+    for (SMTrack *t in [self tracksInAlbum:albumName]) {
+        if (t.artwork) return t.artwork;
+    }
+    return nil;
 }
 
 - (NSString *)hexStringForColor:(UIColor *)color {

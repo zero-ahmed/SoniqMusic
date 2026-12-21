@@ -14,6 +14,7 @@
 @property (nonatomic, strong) UIColor *secondaryColor;
 @property (nonatomic, strong) UIColor *deepColor;
 @property (nonatomic, assign) BOOL isFavorite;
+@property (nonatomic, assign) NSInteger listenCount;
 
 + (instancetype)trackWithFileURL:(NSURL *)url;
 + (BOOL)isSupportedAudioExtension:(NSString *)ext;

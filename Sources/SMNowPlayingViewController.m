@@ -4,6 +4,7 @@
 #import "SMEqualizerViewController.h"
 #import "SMTrackActions.h"
 #import "SMCompat.h"
+#import <AVKit/AVKit.h>
 
 typedef NS_ENUM(NSInteger, SMArtworkStyle) {
     SMArtworkStyleRound = 0,
@@ -18,12 +19,24 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
 
 @interface SMNowPlayingViewController ()
 @property (nonatomic, strong) SMVisualizerView *visualizerView;
-@property (nonatomic, strong) UIView *grabberPill;
+@property (nonatomic, strong) UIView *classicHeaderBar;
+@property (nonatomic, strong) CAGradientLayer *classicHeaderGrad;
+@property (nonatomic, strong) UILabel *classicCounterLabel;
+@property (nonatomic, strong) UIView *classicTransportBar;
+@property (nonatomic, strong) CAGradientLayer *classicTransportGrad;
+@property (nonatomic, strong) UIImageView *reflectionImageView;
+
+@property (nonatomic, strong) UIButton *dismissBtn;
 @property (nonatomic, strong) UILabel *formatPill;
+@property (nonatomic, strong) UIButton *uiModeBtn;
+@property (nonatomic, strong) UIButton *speakerBlockBtn;
 @property (nonatomic, strong) UIButton *artworkStyleBtn;
 @property (nonatomic, strong) UIButton *caffeineBtn;
 @property (nonatomic, strong) UIButton *vizModeBtn;
 @property (nonatomic, strong) UIButton *eqBtn;
+@property (nonatomic, strong) UIView *routePickerHost;
+@property (nonatomic, strong) UILabel *routeLabel;
+
 @property (nonatomic, assign) CGFloat baseArtSize;
 @property (nonatomic, assign) CGFloat baseArtY;
 
@@ -32,6 +45,7 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
 @property (nonatomic, strong) UIView *vinylHoleView;
 @property (nonatomic, strong) UILabel *titleLabel;
 @property (nonatomic, strong) UILabel *artistLabel;
+@property (nonatomic, strong) UILabel *playsLabel;
 @property (nonatomic, strong) UIButton *favBtn;
 @property (nonatomic, strong) UIButton *moreBtn;
 
@@ -67,13 +81,42 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
 
     CGFloat W = self.view.bounds.size.width;
     CGFloat H = self.view.bounds.size.height;
+    CGFloat safeTop = 20.0;
+    if (@available(iOS 11.0, *)) {
+        safeTop = self.view.safeAreaInsets.top;
+    }
+    CGFloat topY = MAX(20.0, safeTop) + 8.0;
 
-    _grabberPill = [[UIView alloc] initWithFrame:CGRectMake((W - 40) / 2.0, 12, 40, 5)];
-    _grabberPill.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.35];
-    _grabberPill.layer.cornerRadius = 2.5;
-    [self.view addSubview:_grabberPill];
+    // Classic iPhone 4 glossy header bar (hidden in Modern UI)
+    _classicHeaderBar = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, topY + 46.0)];
+    _classicHeaderBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _classicHeaderGrad = [CAGradientLayer layer];
+    _classicHeaderGrad.colors = @[
+        (id)[UIColor colorWithWhite:0.32 alpha:0.96].CGColor,
+        (id)[UIColor colorWithWhite:0.16 alpha:0.96].CGColor,
+        (id)[UIColor colorWithWhite:0.06 alpha:0.98].CGColor
+    ];
+    _classicHeaderGrad.locations = @[@0.0, @0.49, @0.50];
+    _classicHeaderGrad.frame = _classicHeaderBar.bounds;
+    [_classicHeaderBar.layer addSublayer:_classicHeaderGrad];
+    _classicHeaderBar.hidden = YES;
+    [self.view addSubview:_classicHeaderBar];
 
-    _formatPill = [[UILabel alloc] initWithFrame:CGRectMake(20, 26, 68, 24)];
+    _classicCounterLabel = [[UILabel alloc] initWithFrame:CGRectMake(56, topY + 8, W - 112, 20)];
+    _classicCounterLabel.textAlignment = NSTextAlignmentCenter;
+    _classicCounterLabel.font = [UIFont boldSystemFontOfSize:12];
+    _classicCounterLabel.textColor = [UIColor colorWithWhite:0.88 alpha:1.0];
+    [_classicHeaderBar addSubview:_classicCounterLabel];
+
+    // Fullscreen dismiss button
+    _dismissBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    _dismissBtn.frame = CGRectMake(12, topY, 38, 36);
+    _dismissBtn.tintColor = [UIColor whiteColor];
+    SMSetButtonSymbolOrText(_dismissBtn, @"chevron.down", 20, UIFontWeightBold, @"⌄");
+    [_dismissBtn addTarget:self action:@selector(dismissTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:_dismissBtn];
+
+    _formatPill = [[UILabel alloc] initWithFrame:CGRectMake(54, topY + 6, 62, 24)];
     _formatPill.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
     _formatPill.textAlignment = NSTextAlignmentCenter;
     _formatPill.textColor = [UIColor whiteColor];
@@ -82,17 +125,18 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     _formatPill.layer.masksToBounds = YES;
     [self.view addSubview:_formatPill];
 
+    // Top-right toolbar
     _eqBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    _eqBtn.frame = CGRectMake(W - 56, 22, 36, 36);
+    _eqBtn.frame = CGRectMake(W - 46, topY, 34, 36);
     _eqBtn.tintColor = [UIColor whiteColor];
-    SMSetButtonSymbolOrText(_eqBtn, @"slider.vertical.3", 18, UIFontWeightSemibold, @"EQ");
+    SMSetButtonSymbolOrText(_eqBtn, @"slider.vertical.3", 17, UIFontWeightSemibold, @"EQ");
     [_eqBtn addTarget:self action:@selector(openEQ) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_eqBtn];
 
     _vizModeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    _vizModeBtn.frame = CGRectMake(W - 98, 22, 36, 36);
+    _vizModeBtn.frame = CGRectMake(W - 82, topY, 34, 36);
     _vizModeBtn.tintColor = [UIColor whiteColor];
-    SMSetButtonSymbolOrText(_vizModeBtn, @"waveform", 18, UIFontWeightSemibold, @"≈");
+    SMSetButtonSymbolOrText(_vizModeBtn, @"waveform", 17, UIFontWeightSemibold, @"≈");
     if (@available(iOS 14.0, *)) {
         _vizModeBtn.showsMenuAsPrimaryAction = YES;
         _vizModeBtn.menu = [self buildVisualizerMenu];
@@ -102,9 +146,9 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     [self.view addSubview:_vizModeBtn];
 
     _artworkStyleBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    _artworkStyleBtn.frame = CGRectMake(W - 140, 22, 36, 36);
+    _artworkStyleBtn.frame = CGRectMake(W - 118, topY, 34, 36);
     _artworkStyleBtn.tintColor = [UIColor whiteColor];
-    SMSetButtonSymbolOrText(_artworkStyleBtn, @"circle.inset.filled", 18, UIFontWeightSemibold, @"◉");
+    SMSetButtonSymbolOrText(_artworkStyleBtn, @"circle.inset.filled", 17, UIFontWeightSemibold, @"◉");
     if (@available(iOS 14.0, *)) {
         _artworkStyleBtn.showsMenuAsPrimaryAction = YES;
         _artworkStyleBtn.menu = [self buildArtworkMenu];
@@ -114,18 +158,32 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     [self.view addSubview:_artworkStyleBtn];
 
     _caffeineBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    _caffeineBtn.frame = CGRectMake(W - 182, 22, 36, 36);
-    SMSetButtonSymbolOrText(_caffeineBtn, @"cup.and.saucer.fill", 17, UIFontWeightSemibold, @"☕");
+    _caffeineBtn.frame = CGRectMake(W - 154, topY, 34, 36);
+    SMSetButtonSymbolOrText(_caffeineBtn, @"cup.and.saucer.fill", 16, UIFontWeightSemibold, @"☕");
     [_caffeineBtn addTarget:self action:@selector(toggleCaffeine) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_caffeineBtn];
 
-    CGFloat artSize = fmin(W - 104.0, H * 0.36);
-    CGFloat artY = 76.0;
+    _speakerBlockBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    _speakerBlockBtn.frame = CGRectMake(W - 190, topY, 34, 36);
+    SMSetButtonSymbolOrText(_speakerBlockBtn, @"speaker.slash.fill", 16, UIFontWeightSemibold, @"🔇");
+    [_speakerBlockBtn addTarget:self action:@selector(toggleSpeakerBlock) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:_speakerBlockBtn];
+
+    _uiModeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    _uiModeBtn.frame = CGRectMake(W - 226, topY, 34, 36);
+    _uiModeBtn.tintColor = [UIColor whiteColor];
+    SMSetButtonSymbolOrText(_uiModeBtn, @"iphone.homebutton", 16, UIFontWeightSemibold, @"4");
+    [_uiModeBtn addTarget:self action:@selector(toggleClassicUI) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:_uiModeBtn];
+
+    // Album artwork
+    CGFloat artSize = fmin(W - 84.0, H * 0.37);
+    CGFloat artY = topY + 58.0;
     _baseArtSize = artSize;
     _baseArtY = artY;
     _artworkShadowView = [[UIView alloc] initWithFrame:CGRectMake((W - artSize) / 2.0, artY, artSize, artSize)];
     _artworkShadowView.layer.shadowColor = [UIColor blackColor].CGColor;
-    _artworkShadowView.layer.shadowOpacity = 0.45f;
+    _artworkShadowView.layer.shadowOpacity = 0.48f;
     _artworkShadowView.layer.shadowRadius = 24.0;
     _artworkShadowView.layer.shadowOffset = CGSizeMake(0, 14);
     [self.view addSubview:_artworkShadowView];
@@ -144,9 +202,19 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     _vinylHoleView.layer.borderWidth = 2.0;
     [_artworkShadowView addSubview:_vinylHoleView];
 
+    // Classic iPhone 4 glossy reflection under album art
+    _reflectionImageView = [[UIImageView alloc] initWithFrame:CGRectMake((W - artSize) / 2.0, artY + artSize + 2, artSize, 42)];
+    _reflectionImageView.contentMode = UIViewContentModeScaleAspectFill;
+    _reflectionImageView.clipsToBounds = YES;
+    _reflectionImageView.transform = CGAffineTransformMakeScale(1.0, -1.0);
+    _reflectionImageView.alpha = 0.22;
+    _reflectionImageView.hidden = YES;
+    [self.view addSubview:_reflectionImageView];
+
     _visualizerView.artworkCenter = _artworkShadowView.center;
     _visualizerView.artworkRadius = artSize / 2.0;
 
+    // Song info
     CGFloat infoY = artY + artSize + 36.0;
     _titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(24, infoY, W - 122, 28)];
     _titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
@@ -158,15 +226,20 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     _artistLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.75];
     [self.view addSubview:_artistLabel];
 
+    _playsLabel = [[UILabel alloc] initWithFrame:CGRectMake(24, infoY + 53, W - 122, 16)];
+    _playsLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    _playsLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
+    [self.view addSubview:_playsLabel];
+
     _favBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    _favBtn.frame = CGRectMake(W - 96, infoY + 8, 34, 34);
+    _favBtn.frame = CGRectMake(W - 96, infoY + 10, 34, 34);
     _favBtn.tintColor = [UIColor colorWithWhite:1.0 alpha:0.65];
     SMSetButtonSymbolOrText(_favBtn, @"heart", 19, UIFontWeightSemibold, @"♡");
     [_favBtn addTarget:self action:@selector(favoriteTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_favBtn];
 
     _moreBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    _moreBtn.frame = CGRectMake(W - 56, infoY + 8, 34, 34);
+    _moreBtn.frame = CGRectMake(W - 56, infoY + 10, 34, 34);
     _moreBtn.tintColor = [UIColor whiteColor];
     SMSetButtonSymbolOrText(_moreBtn, @"ellipsis.circle.fill", 20, UIFontWeightSemibold, @"•••");
     if (@available(iOS 14.0, *)) {
@@ -176,7 +249,8 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     }
     [self.view addSubview:_moreBtn];
 
-    CGFloat scrubY = infoY + 70.0;
+    // Scrubber
+    CGFloat scrubY = infoY + 78.0;
     _scrubber = [[UISlider alloc] initWithFrame:CGRectMake(24, scrubY, W - 48, 28)];
     _scrubber.minimumTrackTintColor = [UIColor whiteColor];
     _scrubber.maximumTrackTintColor = [UIColor colorWithWhite:1.0 alpha:0.28];
@@ -198,7 +272,21 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     _remainingLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.7];
     [self.view addSubview:_remainingLabel];
 
-    CGFloat ctrlY = scrubY + 62.0;
+    // Classic iPhone 4 glossy transport dock background (hidden in Modern UI)
+    CGFloat ctrlY = scrubY + 58.0;
+    _classicTransportBar = [[UIView alloc] initWithFrame:CGRectMake(0, ctrlY - 12, W, H - (ctrlY - 12))];
+    _classicTransportGrad = [CAGradientLayer layer];
+    _classicTransportGrad.colors = @[
+        (id)[UIColor colorWithWhite:0.22 alpha:0.96].CGColor,
+        (id)[UIColor colorWithWhite:0.08 alpha:0.98].CGColor,
+        (id)[UIColor colorWithWhite:0.02 alpha:1.0].CGColor
+    ];
+    _classicTransportGrad.locations = @[@0.0, @0.35, @1.0];
+    _classicTransportGrad.frame = _classicTransportBar.bounds;
+    [_classicTransportBar.layer addSublayer:_classicTransportGrad];
+    _classicTransportBar.hidden = YES;
+    [self.view addSubview:_classicTransportBar];
+
     _playPauseBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     _playPauseBtn.frame = CGRectMake((W - 64) / 2.0, ctrlY, 64, 64);
     _playPauseBtn.tintColor = [UIColor whiteColor];
@@ -210,12 +298,145 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     _shuffleBtn = [self makeSymbolButton:@"shuffle" size:18 frame:CGRectMake(24, ctrlY + 14, 40, 36) action:@selector(shuffleTapped)];
     _repeatBtn = [self makeSymbolButton:@"repeat" size:18 frame:CGRectMake(W - 64, ctrlY + 14, 40, 36) action:@selector(repeatTapped)];
 
+    // Live audio route switcher (AVRoutePickerView on iOS 11+)
+    CGFloat routeY = ctrlY + 74.0;
+    _routePickerHost = [[UIView alloc] initWithFrame:CGRectMake((W - 180) / 2.0, routeY, 180, 36)];
+    _routePickerHost.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.12];
+    _routePickerHost.layer.cornerRadius = 18.0;
+    _routePickerHost.layer.masksToBounds = YES;
+    [self.view addSubview:_routePickerHost];
+
+    _routeLabel = [[UILabel alloc] initWithFrame:CGRectMake(34, 0, 136, 36)];
+    _routeLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightSemibold];
+    _routeLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.92];
+    _routeLabel.textAlignment = NSTextAlignmentCenter;
+    [_routePickerHost addSubview:_routeLabel];
+
+    if (@available(iOS 11.0, *)) {
+        AVRoutePickerView *rpv = [[AVRoutePickerView alloc] initWithFrame:CGRectMake(6, 2, 32, 32)];
+        rpv.tintColor = [UIColor whiteColor];
+        rpv.activeTintColor = SMColorSystemPink();
+        [_routePickerHost addSubview:rpv];
+
+        // Make tapping anywhere on the pill open the route picker seamlessly
+        AVRoutePickerView *overlayRpv = [[AVRoutePickerView alloc] initWithFrame:_routePickerHost.bounds];
+        overlayRpv.alpha = 0.02;
+        [_routePickerHost addSubview:overlayRpv];
+    }
+
+    // Swipe down anywhere to dismiss fullscreen player
+    UISwipeGestureRecognizer *swipeDown = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(dismissTapped)];
+    swipeDown.direction = UISwipeGestureRecognizerDirectionDown;
+    [self.view addGestureRecognizer:swipeDown];
+
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshTrackAnimated) name:SMAudioEngineDidChangeTrackNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshPlaybackState) name:SMAudioEngineDidChangePlaybackStateNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshTrackMetadata) name:SMAudioEngineDidUpdateLibraryNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(handleSpeakerBlocked) name:SMAudioEngineDidBlockSpeakerNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applyUIMode) name:SMAudioEngineDidChangeUIModeNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateVinylSpinAnimation) name:UIApplicationDidBecomeActiveNotification object:nil];
 
+    [self applyUIMode];
     [self applyArtworkStyle];
     [self refreshTrack:NO];
     [self refreshPlaybackState];
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    self.visualizerView.active = ![SMAudioEngine sharedEngine].classicUIEnabled;
+    if (!self.uiTimer) {
+        self.uiTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self selector:@selector(updateTimeLabels) userInfo:nil repeats:YES];
+    }
+    [self updateRouteLabel];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    // Critical fix: start spinning disc after the layer is actually mounted in the window hierarchy
+    [self updateVinylSpinAnimation];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    self.visualizerView.active = NO;
+    [self.uiTimer invalidate];
+    self.uiTimer = nil;
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)dismissTapped {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)toggleClassicUI {
+    SMAudioEngine *eng = [SMAudioEngine sharedEngine];
+    eng.classicUIEnabled = !eng.classicUIEnabled;
+}
+
+- (void)toggleSpeakerBlock {
+    SMAudioEngine *eng = [SMAudioEngine sharedEngine];
+    eng.blockInternalSpeaker = !eng.blockInternalSpeaker;
+    [self refreshPlaybackState];
+}
+
+- (void)handleSpeakerBlocked {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Internal Speaker Blocked"
+                                                                message:@"Playback was paused to avoid playing out loud. Connect headphones/Bluetooth or turn off Speaker Block."
+                                                         preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Allow Speaker" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [SMAudioEngine sharedEngine].blockInternalSpeaker = NO;
+        [[SMAudioEngine sharedEngine] play];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+    if (self.presentedViewController == nil) {
+        [self presentViewController:ac animated:YES completion:nil];
+    }
+}
+
+- (void)applyUIMode {
+    BOOL classic = [SMAudioEngine sharedEngine].classicUIEnabled;
+    self.classicHeaderBar.hidden = !classic;
+    self.classicTransportBar.hidden = !classic;
+    self.reflectionImageView.hidden = (!classic || self.artworkStyle == SMArtworkStyleNone || self.artworkStyle == SMArtworkStyleSpinningVinyl);
+    self.visualizerView.hidden = classic;
+    self.visualizerView.active = !classic;
+    self.view.backgroundColor = classic ? [UIColor colorWithWhite:0.06 alpha:1.0] : [UIColor blackColor];
+    self.uiModeBtn.tintColor = classic ? [UIColor colorWithRed:0.35 green:0.78 blue:1.0 alpha:1.0] : [UIColor colorWithWhite:1.0 alpha:0.65];
+
+    if (classic) {
+        self.titleLabel.textAlignment = NSTextAlignmentCenter;
+        self.artistLabel.textAlignment = NSTextAlignmentCenter;
+        self.playsLabel.textAlignment = NSTextAlignmentCenter;
+        self.scrubber.minimumTrackTintColor = [UIColor colorWithRed:0.25 green:0.62 blue:1.0 alpha:1.0];
+        self.scrubber.maximumTrackTintColor = [UIColor colorWithWhite:0.35 alpha:0.9];
+        self.artworkImageView.layer.borderWidth = 1.0;
+        self.artworkImageView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
+    } else {
+        self.titleLabel.textAlignment = NSTextAlignmentLeft;
+        self.artistLabel.textAlignment = NSTextAlignmentLeft;
+        self.playsLabel.textAlignment = NSTextAlignmentLeft;
+        self.scrubber.minimumTrackTintColor = [UIColor whiteColor];
+        self.scrubber.maximumTrackTintColor = [UIColor colorWithWhite:1.0 alpha:0.28];
+        self.artworkImageView.layer.borderWidth = 0.0;
+    }
+    [self updateClassicCounter];
+}
+
+- (void)updateClassicCounter {
+    SMAudioEngine *eng = [SMAudioEngine sharedEngine];
+    if (eng.library.count > 0 && eng.currentIndex >= 0) {
+        self.classicCounterLabel.text = [NSString stringWithFormat:@"%ld of %ld", (long)(eng.currentIndex + 1), (long)eng.library.count];
+    } else {
+        self.classicCounterLabel.text = @"";
+    }
+}
+
+- (void)updateRouteLabel {
+    self.routeLabel.text = [[SMAudioEngine sharedEngine] currentOutputRouteName];
 }
 
 - (UIMenu *)buildVisualizerMenu API_AVAILABLE(ios(14.0)) {
@@ -277,8 +498,6 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     self.artworkImageView.frame = self.artworkShadowView.bounds;
     self.vinylHoleView.center = CGPointMake(targetSize / 2.0, targetSize / 2.0);
 
-    [self.artworkImageView.layer removeAnimationForKey:@"vinylSpin"];
-
     self.artworkShadowView.hidden = (self.artworkStyle == SMArtworkStyleNone);
     self.vinylHoleView.hidden = (self.artworkStyle != SMArtworkStyleSpinningVinyl);
 
@@ -294,14 +513,29 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     self.visualizerView.artworkCardSize = CGSizeMake(targetSize, targetSize);
     self.visualizerView.artworkCornerRadius = 16.0;
 
-    if (self.artworkStyle == SMArtworkStyleSpinningVinyl && [SMAudioEngine sharedEngine].isPlaying) {
-        CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
-        spin.fromValue = @0;
-        spin.toValue = @(M_PI * 2.0);
-        spin.duration = 14.0;
-        spin.repeatCount = HUGE_VALF;
-        [self.artworkImageView.layer addAnimation:spin forKey:@"vinylSpin"];
+    BOOL classic = [SMAudioEngine sharedEngine].classicUIEnabled;
+    self.reflectionImageView.hidden = (!classic || self.artworkStyle == SMArtworkStyleNone || self.artworkStyle == SMArtworkStyleSpinningVinyl);
+    self.reflectionImageView.frame = CGRectMake((W - targetSize) / 2.0, self.baseArtY + self.baseArtSize * 0.5 + targetSize * 0.5 + 2, targetSize, 38);
+
+    [self updateVinylSpinAnimation];
+}
+
+- (void)updateVinylSpinAnimation {
+    CALayer *layer = self.artworkImageView.layer;
+    BOOL shouldSpin = (self.artworkStyle == SMArtworkStyleSpinningVinyl && [SMAudioEngine sharedEngine].isPlaying);
+    if (!shouldSpin) {
+        [layer removeAnimationForKey:@"vinylSpin"];
+        return;
     }
+    if ([layer animationForKey:@"vinylSpin"] != nil) return;
+
+    CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+    spin.fromValue = @0;
+    spin.toValue = @(M_PI * 2.0);
+    spin.duration = 14.0;
+    spin.repeatCount = HUGE_VALF;
+    spin.removedOnCompletion = NO;
+    [layer addAnimation:spin forKey:@"vinylSpin"];
 }
 
 - (void)toggleCaffeine {
@@ -374,26 +608,16 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     [SMTrackActions presentActionSheetForTrack:track fromViewController:self sourceView:sender];
 }
 
-- (void)viewWillAppear:(BOOL)animated {
-    [super viewWillAppear:animated];
-    self.visualizerView.active = YES;
-    if (!self.uiTimer) {
-        self.uiTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self selector:@selector(updateTimeLabels) userInfo:nil repeats:YES];
-    }
-}
-
-- (void)viewWillDisappear:(BOOL)animated {
-    [super viewWillDisappear:animated];
-    self.visualizerView.active = NO;
-    [self.uiTimer invalidate];
-    self.uiTimer = nil;
-}
-
-- (void)dealloc {
-    [[NSNotificationCenter defaultCenter] removeObserver:self];
-}
-
 - (void)refreshTrackAnimated { [self refreshTrack:YES]; }
+
+- (void)refreshTrackMetadata {
+    SMTrack *track = [SMAudioEngine sharedEngine].currentTrack;
+    if (!track) return;
+    self.titleLabel.text = track.title;
+    self.artistLabel.text = track.artist;
+    self.playsLabel.text = (track.listenCount == 1) ? @"1 play" : [NSString stringWithFormat:@"%ld plays", (long)track.listenCount];
+    [self updateClassicCounter];
+}
 
 - (void)refreshTrack:(BOOL)animated {
     SMTrack *track = [SMAudioEngine sharedEngine].currentTrack;
@@ -401,12 +625,15 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
 
     self.titleLabel.text = track.title;
     self.artistLabel.text = track.artist;
+    self.playsLabel.text = (track.listenCount == 1) ? @"1 play" : [NSString stringWithFormat:@"%ld plays", (long)track.listenCount];
     self.formatPill.text = track.formatBadge;
 
     if (track.artwork) {
         self.artworkImageView.image = track.artwork;
+        self.reflectionImageView.image = track.artwork;
     } else {
         SMSetArtworkPlaceholder(self.artworkImageView, [UIColor colorWithWhite:1.0 alpha:0.6], 56);
+        self.reflectionImageView.image = nil;
     }
 
     [self.visualizerView updateWithPrimaryColor:track.primaryColor
@@ -414,6 +641,7 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
                                       deepColor:track.deepColor
                                        animated:animated];
     [self updateTrackActionButtons];
+    [self updateClassicCounter];
     [self updateTimeLabels];
 }
 
@@ -443,13 +671,14 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     self.repeatBtn.tintColor = (eng.repeatMode != SMRepeatModeOff) ? SMColorSystemPink() : [UIColor colorWithWhite:1.0 alpha:0.6];
 
     self.caffeineBtn.tintColor = eng.caffeineEnabled ? SMColorSystemYellow() : [UIColor colorWithWhite:1.0 alpha:0.65];
+    self.speakerBlockBtn.tintColor = eng.blockInternalSpeaker ? [UIColor colorWithRed:1.0 green:0.35 blue:0.30 alpha:1.0] : [UIColor colorWithWhite:1.0 alpha:0.65];
     [self updateTrackActionButtons];
 
     CGFloat targetScale = eng.isPlaying ? 1.0 : 0.88;
     [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.72 initialSpringVelocity:0.3 options:UIViewAnimationOptionAllowUserInteraction animations:^{
         self.artworkShadowView.transform = CGAffineTransformMakeScale(targetScale, targetScale);
     } completion:nil];
-    [self applyArtworkStyle];
+    [self updateVinylSpinAnimation];
 }
 
 - (NSString *)formatTime:(NSTimeInterval)t {
@@ -467,6 +696,7 @@ static NSString *const kSMVizStyleKey = @"SoniqMusicVizStyle";
     self.scrubber.value = (float)cur;
     self.elapsedLabel.text = [self formatTime:cur];
     self.remainingLabel.text = [NSString stringWithFormat:@"-%@", [self formatTime:MAX(0, dur - cur)]];
+    [self updateRouteLabel];
 }
 
 - (void)scrubBegin { self.isScrubbing = YES; }
