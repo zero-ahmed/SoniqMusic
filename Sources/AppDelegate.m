@@ -1,17 +1,37 @@
 #import "AppDelegate.h"
 #import "SMLibraryViewController.h"
+#import "SMClassicLibraryViewController.h"
 #import "SMAudioEngine.h"
 
 @implementation AppDelegate
 
+- (UIViewController *)buildRootViewController {
+    if ([SMAudioEngine sharedEngine].classicUIEnabled) {
+        return [[SMClassicTabBarController alloc] init];
+    }
+    SMLibraryViewController *libVC = [[SMLibraryViewController alloc] init];
+    return [[UINavigationController alloc] initWithRootViewController:libVC];
+}
+
+- (void)handleUIModeChange {
+    UIViewController *newRoot = [self buildRootViewController];
+    [UIView transitionWithView:self.window
+                      duration:0.28
+                       options:UIViewAnimationOptionTransitionCrossDissolve
+                    animations:^{
+        self.window.rootViewController = newRoot;
+    } completion:nil];
+}
+
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
-
-    SMLibraryViewController *libVC = [[SMLibraryViewController alloc] init];
-    UINavigationController *libNav = [[UINavigationController alloc] initWithRootViewController:libVC];
-
-    self.window.rootViewController = libNav;
+    self.window.rootViewController = [self buildRootViewController];
     [self.window makeKeyAndVisible];
+
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(handleUIModeChange)
+                                                 name:SMAudioEngineDidChangeUIModeNotification
+                                               object:nil];
     return YES;
 }
 
@@ -39,10 +59,14 @@
             }
         } else if ([host isEqualToString:@"open"]) {
             if (eng.currentTrack) {
-                UINavigationController *nav = (UINavigationController *)self.window.rootViewController;
-                UIViewController *top = [nav isKindOfClass:[UINavigationController class]] ? nav.topViewController : self.window.rootViewController;
-                if ([top respondsToSelector:@selector(presentNowPlaying)]) {
-                    [top performSelector:@selector(presentNowPlaying)];
+                UIViewController *root = self.window.rootViewController;
+                if ([root respondsToSelector:@selector(presentClassicNowPlaying)]) {
+                    [root performSelector:@selector(presentClassicNowPlaying)];
+                } else if ([root isKindOfClass:[UINavigationController class]]) {
+                    UIViewController *top = ((UINavigationController *)root).topViewController;
+                    if ([top respondsToSelector:@selector(presentNowPlaying)]) {
+                        [top performSelector:@selector(presentNowPlaying)];
+                    }
                 }
             }
         }

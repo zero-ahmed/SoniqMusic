@@ -10,7 +10,7 @@
       "views": [
         {
           "class": "DepictionSubheaderView",
-          "title": "Soniq Music v1.1.1",
+          "title": "Soniq Music v1.1.2",
           "useBoldText": true
         },
         {
@@ -23,7 +23,7 @@
         {
           "class": "DepictionTableTextView",
           "title": "Version",
-          "text": "1.1.1"
+          "text": "1.1.2"
         },
         {
           "class": "DepictionTableTextView",
@@ -51,6 +51,15 @@
       "tabname": "Changelog",
       "class": "DepictionStackView",
       "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "1.1.2",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- **100% Separate Classic iOS 5–6 Music App**: Toggling **Classic iPhone 4 / iOS 5 UI** now swaps the entire `rootViewController` to a brand-new, from-scratch classic iPod/Music interface (`SMClassicTabBarController` + `SMClassicNowPlayingViewController`) with **zero** modern UI elements—glossy dark-blue navigation bars, classic Songs/Albums/More tab bar, full-bleed square artwork with floor reflection, glossy scrubber thumb, brushed-aluminum transport console with tilt-reactive metallic volume slider, and 3D Cover Flow in landscape."
+        },
         {
           "class": "DepictionSubheaderView",
           "title": "1.1.1",

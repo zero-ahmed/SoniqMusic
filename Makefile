@@ -13,7 +13,7 @@ BRIDGE_DYLIB := .theos/SMWidgetBridge.dylib
 
 APPLICATION_NAME = SoniqMusic
 
-SoniqMusic_FILES = Sources/main.m Sources/AppDelegate.m Sources/SMTrack.m Sources/SMTrackActions.m Sources/SMAudioEngine.m Sources/SMColorExtractor.m Sources/SMVisualizerView.m Sources/SMLibraryViewController.m Sources/SMNowPlayingViewController.m Sources/SMEqualizerViewController.m Sources/SMMiniPlayerBar.m Sources/SMVideoImportViewController.m Sources/SMAudioShim.m Sources/SMCoverFlowView.m Sources/SMMetallicVolumeSlider.m
+SoniqMusic_FILES = Sources/main.m Sources/AppDelegate.m Sources/SMTrack.m Sources/SMTrackActions.m Sources/SMAudioEngine.m Sources/SMColorExtractor.m Sources/SMVisualizerView.m Sources/SMLibraryViewController.m Sources/SMNowPlayingViewController.m Sources/SMEqualizerViewController.m Sources/SMMiniPlayerBar.m Sources/SMVideoImportViewController.m Sources/SMAudioShim.m Sources/SMCoverFlowView.m Sources/SMMetallicVolumeSlider.m Sources/SMClassicLibraryViewController.m Sources/SMClassicNowPlayingViewController.m
 SoniqMusic_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore AVFoundation AudioToolbox CoreMedia MediaPlayer Accelerate MobileCoreServices CoreMotion
 SoniqMusic_WEAK_FRAMEWORKS = PhotosUI UniformTypeIdentifiers AVFAudio AVKit
 SoniqMusic_CFLAGS = -fobjc-arc -IVendor -Wno-deprecated-declarations -Wno-unused-function -Wno-unused-variable
